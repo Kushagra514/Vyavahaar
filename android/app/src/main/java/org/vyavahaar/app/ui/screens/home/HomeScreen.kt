@@ -213,11 +213,12 @@ fun HomeScreen(
     )
 
     Scaffold(
-        containerColor = WarmCreamBackground,
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             // Accessible 3-Item Bottom Navigation Bar matching reference design
             Surface(
-                color = WarmCreamBackground,
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 3.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
@@ -242,7 +243,7 @@ fun HomeScreen(
                         Icon(
                             imageVector = Icons.Default.AddCircle,
                             contentDescription = null,
-                            tint = TextHighContrast,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(40.dp)
                         )
                     }
@@ -260,7 +261,7 @@ fun HomeScreen(
                         Icon(
                             imageVector = Icons.Default.DateRange,
                             contentDescription = null,
-                            tint = TextHighContrast,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(40.dp)
                         )
                     }
@@ -278,7 +279,7 @@ fun HomeScreen(
                         Icon(
                             imageVector = Icons.Default.Settings,
                             contentDescription = null,
-                            tint = TextHighContrast,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(40.dp)
                         )
                     }
@@ -304,14 +305,14 @@ fun HomeScreen(
                 Text(
                     text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.headlineLarge,
-                    color = TextHighContrast,
+                    color = MaterialTheme.colorScheme.onBackground,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "${stringResource(R.string.home_greeting)}\n${if (uiState.userName == "Sadasya") stringResource(R.string.welcome_title) else uiState.userName}",
                     style = MaterialTheme.typography.titleLarge,
-                    color = TextHighContrast,
+                    color = MaterialTheme.colorScheme.onBackground,
                     fontWeight = FontWeight.Medium,
                     lineHeight = 30.sp
                 )
@@ -411,7 +412,7 @@ fun HomeScreen(
                     stringResource(R.string.mic_tap_prompt)
                 },
                 style = MaterialTheme.typography.titleMedium,
-                color = TextHighContrast,
+                color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(horizontal = 16.dp)
@@ -446,7 +447,7 @@ fun HomeScreen(
             AnimatedVisibility(visible = uiState.assistantFeedback.isNotEmpty()) {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = WarmCardSurface),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -471,7 +472,7 @@ fun HomeScreen(
                         Text(
                             text = uiState.assistantFeedback,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = TextHighContrast
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         if (uiState.activeToolCall != null) {
                             Spacer(modifier = Modifier.height(12.dp))

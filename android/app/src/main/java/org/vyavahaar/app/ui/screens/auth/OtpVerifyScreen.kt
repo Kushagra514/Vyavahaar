@@ -39,7 +39,7 @@ fun OtpVerifyScreen(
 
     Scaffold(
         topBar = { VyavahaarTopBar(title = "OTP सत्यापन", onBackClick = onBack) },
-        containerColor = WarmCreamBackground
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -53,14 +53,14 @@ fun OtpVerifyScreen(
                 text = "OTP दर्ज करें",
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
-                color = TextHighContrast
+                color = MaterialTheme.colorScheme.onBackground
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "हमने $phoneNumber पर 6 अंकों का कोड भेजा है।",
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
-                color = TextMediumContrast
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(modifier = Modifier.height(32.dp))

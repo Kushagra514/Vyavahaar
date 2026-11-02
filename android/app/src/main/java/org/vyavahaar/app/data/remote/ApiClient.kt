@@ -7,9 +7,9 @@ import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
 object ApiClient {
-    // 10.0.2.2 points to host machine from Android Emulator; 127.0.0.1 for local testing
-    // Override for physical device: -Dvyavahaar.baseUrl=http://<your-computer-ip>:8000/
-    var baseUrl: String = System.getProperty("vyavahaar.baseUrl", "http://10.164.19.32:8000/")
+    // Uses 127.0.0.1:8000 which works on physical device (with adb reverse tcp:8000 tcp:8000)
+    // and can be customized via System property or direct assignment.
+    var baseUrl: String = System.getProperty("vyavahaar.baseUrl", "http://127.0.0.1:8000/")
 
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
         level = HttpLoggingInterceptor.Level.BODY

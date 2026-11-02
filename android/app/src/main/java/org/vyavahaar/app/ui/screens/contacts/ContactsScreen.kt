@@ -52,28 +52,28 @@ fun ContactsScreen(
 
     Scaffold(
         topBar = { VyavahaarTopBar(title = "अपने लोग (संपर्क)", onBackClick = onBack) },
-        containerColor = WarmCreamBackground
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(innerPadding)
-                .padding(16.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(
-                text = "विश्वसनीय संपर्क (विश्वसनीय संपर्क)",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = TextHighContrast
-            )
-            Spacer(modifier = Modifier.height(14.dp))
-
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(contacts) { c ->
+            item {
+                Text(
+                    text = "विश्वसनीय संपर्क (विश्वसनीय संपर्क)",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+            }
+            items(contacts) { c ->
                     Card(
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = WarmCardSurface),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -106,7 +106,7 @@ fun ContactsScreen(
                                         text = c.name,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = TextHighContrast
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     if (c.isFavorite) {
                                         Spacer(modifier = Modifier.width(4.dp))
@@ -116,7 +116,7 @@ fun ContactsScreen(
                                 Text(
                                     text = c.phoneNumber,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = TextMediumContrast
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
 
@@ -146,7 +146,6 @@ fun ContactsScreen(
                     }
                 }
             }
-        }
 
         // In-App Video Call Simulation Dialog
         if (activeCallingName != null) {

@@ -35,7 +35,7 @@ fun OnboardingScreen(
 
     Scaffold(
         topBar = { VyavahaarTopBar(title = "आपका परिचय (प्रोफाइल)") },
-        containerColor = WarmCreamBackground
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -49,13 +49,13 @@ fun OnboardingScreen(
                 text = "व्यवहार परिवार में स्वागत है",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                color = TextHighContrast
+                color = MaterialTheme.colorScheme.onBackground
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = "बस कुछ आसान जानकारी भरें ताकि हम आपकी बेहतर मदद कर सकें।",
                 style = MaterialTheme.typography.bodyLarge,
-                color = TextMediumContrast
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(modifier = Modifier.height(24.dp))

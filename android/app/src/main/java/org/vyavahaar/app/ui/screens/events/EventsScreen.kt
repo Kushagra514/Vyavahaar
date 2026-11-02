@@ -68,79 +68,79 @@ fun EventsScreen(
 
         Scaffold(
         topBar = { VyavahaarTopBar(title = stringResource(R.string.events_title), onBackClick = onBack) },
-        containerColor = WarmCreamBackground
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(innerPadding)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)
         ) {
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Category filter chips
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(categories) { cat ->
-                    FilterChip(
-                        selected = selectedCategory == cat,
-                        onClick = { selectedCategory = cat },
-                        label = {
-                            Text(
-                                text = when (cat) {
-                                    "ALL" -> categoryAll
-                                    "Satsang" -> categorySatsang
-                                    "Walking" -> categoryWalking
-                                    "Yoga" -> categoryYoga
-                                    "HealthCamp" -> categoryHealthCamp
-                                    else -> cat
-                                },
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                    )
+            item {
+                // Category filter chips
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(categories) { cat ->
+                        FilterChip(
+                            selected = selectedCategory == cat,
+                            onClick = { selectedCategory = cat },
+                            label = {
+                                Text(
+                                    text = when (cat) {
+                                        "ALL" -> categoryAll
+                                        "Satsang" -> categorySatsang
+                                        "Walking" -> categoryWalking
+                                        "Yoga" -> categoryYoga
+                                        "HealthCamp" -> categoryHealthCamp
+                                        else -> cat
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                        )
+                    }
                 }
             }
 
             if (actionStatusMessage != null) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = WarmCardSurface),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        text = actionStatusMessage!!,
-                        color = ForestGreen,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(12.dp)
-                    )
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = actionStatusMessage!!,
+                            color = ForestGreen,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
             if (isLoading) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = TerracottaPrimary)
+                item {
+                    Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = TerracottaPrimary)
+                    }
                 }
-                } else if (events.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = stringResource(R.string.events_empty),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = TextMediumContrast
-                    )
+            } else if (events.isEmpty()) {
+                item {
+                    Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(R.string.events_empty),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    contentPadding = PaddingValues(bottom = 24.dp)
-                ) {
-                    items(events) { ev ->
+                items(events) { ev ->
                         Card(
                             shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = WarmCardSurface),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                             elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -176,13 +176,13 @@ fun EventsScreen(
                                     text = ev.title,
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
-                                    color = TextHighContrast
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = ev.description,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = TextMediumContrast
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
 
                                 Spacer(modifier = Modifier.height(12.dp))
@@ -264,4 +264,3 @@ fun EventsScreen(
             }
         }
     }
-}

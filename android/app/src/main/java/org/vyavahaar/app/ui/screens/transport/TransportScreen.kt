@@ -17,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -58,7 +59,7 @@ fun TransportScreen(
 
         Scaffold(
         topBar = { VyavahaarTopBar(title = stringResource(R.string.transport_title), onBackClick = onBack) },
-        containerColor = WarmCreamBackground
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -74,8 +75,8 @@ fun TransportScreen(
                     onClick = { selectedMode = "CAB" },
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (selectedMode == "CAB") TerracottaPrimary else WarmCardSurface,
-                        contentColor = if (selectedMode == "CAB") WarmCardSurface else TextHighContrast
+                        containerColor = if (selectedMode == "CAB") TerracottaPrimary else MaterialTheme.colorScheme.surface,
+                        contentColor = if (selectedMode == "CAB") Color.White else MaterialTheme.colorScheme.onSurface
                     ),
                     modifier = Modifier.weight(1f).height(50.dp)
                 ) {
@@ -88,7 +89,7 @@ fun TransportScreen(
                     onClick = { selectedMode = "AMBULANCE" },
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (selectedMode == "AMBULANCE") SosCrimson else WarmCardSurface,
+                        containerColor = if (selectedMode == "AMBULANCE") SosCrimson else MaterialTheme.colorScheme.surface,
                         contentColor = if (selectedMode == "AMBULANCE") OnSosCrimson else SosCrimson
                     ),
                     modifier = Modifier.weight(1f).height(50.dp)
@@ -104,7 +105,7 @@ fun TransportScreen(
             // Pickup & Destination Fields
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = WarmCardSurface),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -170,7 +171,7 @@ fun TransportScreen(
                 // Booking status display card
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = WarmCardSurface),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {

@@ -29,14 +29,15 @@ fun VyavahaarTopBar(
                 IconButton(onClick = onBackClick) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Peeche jayein (Go Back)"
+                        contentDescription = "Peeche jayein (Go Back)",
+                        tint = MaterialTheme.colorScheme.onBackground
                     )
                 }
             }
         },
         actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = WarmCreamBackground,
+            containerColor = MaterialTheme.colorScheme.background,
             titleContentColor = MaterialTheme.colorScheme.onBackground
         )
     )

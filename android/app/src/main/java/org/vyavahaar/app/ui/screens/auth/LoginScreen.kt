@@ -37,7 +37,7 @@ fun LoginScreen(
 
     Scaffold(
         topBar = { VyavahaarTopBar(title = "व्यवहार प्रवेश") },
-        containerColor = WarmCreamBackground
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -51,14 +51,14 @@ fun LoginScreen(
             Text(
                 text = "व्यवहार",
                 style = MaterialTheme.typography.headlineLarge,
-                color = TextHighContrast,
+                color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "आपके मोबाइल नंबर से सुरक्षित और सरल प्रवेश।",
                 style = MaterialTheme.typography.bodyLarge,
-                color = TextMediumContrast,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
 

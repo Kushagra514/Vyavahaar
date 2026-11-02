@@ -23,7 +23,7 @@ fun VyavahaarButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     containerColor: Color = TerracottaPrimary,
-    contentColor: Color = WarmCardSurface,
+    contentColor: Color = Color.White,
     enabled: Boolean = true,
     accessibilityHint: String? = null
 ) {

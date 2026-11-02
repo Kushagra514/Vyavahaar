@@ -14,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -58,63 +59,65 @@ fun AppointmentsScreen(
             FloatingActionButton(
                 onClick = { showDialog = true },
                 containerColor = TerracottaPrimary,
-                contentColor = WarmCardSurface
+                contentColor = Color.White
             ) {
                 Icon(Icons.Default.Add, contentDescription = "अपॉइंटमेंट शेड्यूल करें")
             }
         },
-        containerColor = WarmCreamBackground
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(innerPadding)
-                .padding(16.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "आपके डॉक्टर विजिट",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = TextHighContrast
-            )
-            Spacer(modifier = Modifier.height(12.dp))
+            item {
+                Text(
+                    text = "आपके डॉक्टर विजिट",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            }
 
             if (appointments.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = "अभी कोई अपॉइंटमेंट दर्ज नहीं है।\nनीचे '+' बटन दबाकर जोड़ें।",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = TextMediumContrast
-                    )
+                item {
+                    Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "अभी कोई अपॉइंटमेंट दर्ज नहीं है।\nनीचे '+' बटन दबाकर जोड़ें।",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(appointments) { appt ->
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = WarmCardSurface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(appt.doctorName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                    SuggestionChip(
-                                        onClick = {},
-                                        label = { Text(appt.recurrenceRule, style = MaterialTheme.typography.labelSmall) }
-                                    )
-                                }
-                                Text("${appt.specialty} • ${appt.clinicOrHospital}", style = MaterialTheme.typography.bodyMedium, color = TextMediumContrast)
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = TerracottaPrimary, modifier = Modifier.size(20.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("समय: ${appt.appointmentTime}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                }
+                items(appointments) { appt ->
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(appt.doctorName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                SuggestionChip(
+                                    onClick = {},
+                                    label = { Text(appt.recurrenceRule, style = MaterialTheme.typography.labelSmall) }
+                                )
+                            }
+                            Text("${appt.specialty} • ${appt.clinicOrHospital}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = TerracottaPrimary, modifier = Modifier.size(20.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("समय: ${appt.appointmentTime}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
