@@ -63,15 +63,29 @@ class VoiceAssistantService:
             )
 
         # 3. Negation & Cancellation Handling (Evaluated BEFORE positive action keywords)
-        negation_terms = ["mat karo", "mat karna", "rok do", "band karo", "cancel", "don't", "dont", "abort", "wapas", "ruk jao", "rehne do", "मत करो", "मत करना", "रोक दो", "बंद करो", "रद्द", "वापस", "रुक जाओ", "रोको", "छोड़ दो"]
-        is_negated = any(w in text for w in negation_terms)
+        negation_terms = [
+            "mat karo", "mat karna", "mat book", "mat lagao", "mat bhejo",
+            "rok do", "band karo", "cancel", "don't", "dont", "don t", "do not",
+            "abort", "wapas", "ruk jao", "rehne do",
+            "मत करो", "मत करना", "मत बुक", "रोक दो", "बंद करो",
+            "रद्द", "वापस", "रुक जाओ", "रोको", "छोड़ दो"
+        ]
+        # Also detect "nahi" + action word in same phrase (e.g. "nahi cab mat book karo")
+        has_nahi = any(w in tokens for w in ["nahi", "na", "no", "नहीं", "ना", "नही"])
+        is_negated = any(w in text for w in negation_terms) or (
+            has_nahi and any(w in text for w in [
+                "cab", "taxi", "gaadi", "ride", "book", "karo",
+                "call", "cancel", "mat", "event", "satsang",
+                "कैब", "टैक्सी", "गाड़ी", "बुक", "कॉल", "मत"
+            ])
+        )
 
         if is_negated:
             if any(w in text for w in ["cab", "taxi", "gaadi", "ride", "auto", "टैक्सी", "कैब", "गाड़ी", "ऑटो", "रिक्शा", "सवारी"]):
                 return VoiceCommandResponse(
                     recognized_text=transcript,
                     spoken_feedback="Theek hai, cab booking radd kar di gayi hai.",
-                    intent="cancel_action",
+                    intent="cancelled",
                     confidence=0.98,
                     tool_call=AllowlistedToolCall(
                         tool_name="navigate_to_screen",
@@ -83,7 +97,7 @@ class VoiceAssistantService:
                 return VoiceCommandResponse(
                     recognized_text=transcript,
                     spoken_feedback="Theek hai, karyakram band kar diya gaya hai.",
-                    intent="cancel_action",
+                    intent="cancelled",
                     confidence=0.98,
                     tool_call=AllowlistedToolCall(
                         tool_name="navigate_to_screen",
@@ -95,7 +109,7 @@ class VoiceAssistantService:
                 return VoiceCommandResponse(
                     recognized_text=transcript,
                     spoken_feedback="Thik hai, karya radd kar diya gaya hai. Main aapki kya madad kar sakta hoon?",
-                    intent="cancel_action",
+                    intent="cancelled",
                     confidence=0.98,
                     tool_call=AllowlistedToolCall(
                         tool_name="navigate_to_screen",
@@ -109,7 +123,7 @@ class VoiceAssistantService:
             return VoiceCommandResponse(
                 recognized_text=transcript,
                 spoken_feedback="Theek hai, anurodh radd kar diya gaya hai.",
-                intent="cancel_action",
+                intent="cancelled",
                 confidence=0.98,
                 tool_call=AllowlistedToolCall(
                     tool_name="navigate_to_screen",
@@ -138,7 +152,11 @@ class VoiceAssistantService:
             )
 
         # 6. Prescription / Medicine Reading & Lookup (Evaluated before general doctor appointment)
-        if any(w in text for w in ["prescription", "parchi", "dawai", "medicine", "tablet", "dawakhana", "pill", "syrup", "पर्चा", "पर्ची", "दवा", "दवाई", "गोली", "टैबलेट", "सिरप", "भेषज", "मेडिसिन"]):
+        if any(w in text for w in [
+            "prescription", "parchi", "dawai", "medicine", "tablet", "dawakhana",
+            "pill", "syrup", "jaankari", "dawa", "paracetamol", "capsule",
+            "पर्चा", "पर्ची", "दवा", "दवाई", "गोली", "टैबलेट", "सिरप", "भेषज", "मेडिसिन", "जानकारी"
+        ]):
             if any(w in text for w in ["parchi", "prescription", "scan", "photo", "padh", "camera", "स्कैन", "तस्वीर", "पढ़ो", "पढ़ कर", "कैमरा", "पर्चा", "पर्ची"]):
                 return VoiceCommandResponse(
                     recognized_text=transcript,
