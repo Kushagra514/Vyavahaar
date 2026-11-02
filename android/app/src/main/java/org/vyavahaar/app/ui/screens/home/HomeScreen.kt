@@ -715,7 +715,7 @@ fun HomeScreen(
                             val names = if (alert.guardianDispatches.isNotEmpty()) {
                                 alert.guardianDispatches.map { it.name }
                             } else {
-                                alert.notifiedContactNames.map { it.substringBefore(" (").trim() }
+                                alert.notifiedContacts.map { it.substringBefore(" (").trim() }
                             }
 
                             if (names.isNotEmpty()) {

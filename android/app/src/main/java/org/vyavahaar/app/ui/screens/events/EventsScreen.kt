@@ -229,10 +229,10 @@ fun EventsScreen(
                                                 coroutineScope.launch {
                                                     val res = eventsRepo.unregisterFromEvent(ev.id)
                                                     res.onSuccess {
-                                                        actionStatusMessage = stringResource(R.string.events_register) + " " + stringResource(R.string.common_cancel) + " " + stringResource(R.string.common_save)
+                                                        actionStatusMessage = "Unregistered successfully"
                                                         loadEvents()
                                                     }.onFailure {
-                                                        actionStatusMessage = stringResource(R.string.events_register) + " " + stringResource(R.string.common_error) + ": ${it.localizedMessage}"
+                                                        actionStatusMessage = "Error: ${it.localizedMessage}"
                                                     }
                                                 }
                                             },
