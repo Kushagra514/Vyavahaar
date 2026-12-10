@@ -23,7 +23,7 @@ python app/db_init.py
 * **Gradle Wrapper:** Restored at `android/gradlew` (Gradle 8.10.2).
 * **Android SDK Location:** Point `local.properties` to your Android SDK:
   ```properties
-  sdk.dir=/home/kushagra/Android/Sdk
+  sdk.dir=$HOME/Android/Sdk
   ```
 
 ---
@@ -33,7 +33,7 @@ python app/db_init.py
 ### 2.1 Automated Backend Pytest Suite
 Runs all 11 test cases with plugin autoload disabled (safe on ROS-equipped and clean developer machines):
 ```bash
-cd /home/kushagra/Downloads/Vyavaahar
+cd Vyavahaar
 ./scripts/run_backend_tests.sh
 ```
 *Direct invocation:*
@@ -51,7 +51,7 @@ cd backend && source venv/bin/activate
 PYTHONPATH=. uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 # Terminal 2: Run Smoke Test
-cd /home/kushagra/Downloads/Vyavaahar
+cd Vyavahaar
 ./scripts/smoke_test.sh http://127.0.0.1:8000
 ```
 
@@ -59,8 +59,8 @@ cd /home/kushagra/Downloads/Vyavaahar
 Verify Gradle task graph and Kotlin plugin configuration without requiring a physical connected device:
 ```bash
 cd android
-JAVA_HOME=/home/kushagra/.jdks/openjdk-17 ./gradlew tasks --no-daemon
-JAVA_HOME=/home/kushagra/.jdks/openjdk-17 ./gradlew :app:checkKotlinGradlePluginConfigurationErrors
+JAVA_HOME=/path/to/jdk-17 ./gradlew tasks --no-daemon
+JAVA_HOME=/path/to/jdk-17 ./gradlew :app:checkKotlinGradlePluginConfigurationErrors
 ```
 
 ---

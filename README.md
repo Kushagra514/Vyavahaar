@@ -140,7 +140,7 @@ Vyavahaar/
 ├── backend/          # FastAPI Python application
 ├── scripts/          # Helper scripts (run_backend_tests.sh, smoke_test.sh)
 ├── docker-compose.yml# Container orchestration
-├── PROJECT_STATUS.md # Live verification progress tracker
+├── docs/             # Screenshot, pitch deck, voice research
 └── README.md         # Documentation
 ```
 
@@ -426,7 +426,6 @@ Senior citizens can speak in Hindi, English, or Hinglish:
 
 ---
 
-## 13. Team Workflow & References
+## 13. Team Workflow
 
-* **Project Progress Tracker**: See [PROJECT_STATUS.md](PROJECT_STATUS.md) for live verification state and assigned owners.
 * **Team Guidelines**: See [CONTRIBUTING.md](CONTRIBUTING.md) for branch naming, coding style, and PR requirements.

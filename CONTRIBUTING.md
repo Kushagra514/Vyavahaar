@@ -34,7 +34,7 @@ Vyavahaar/
 │   ├── run_backend_tests.sh   # Isolated backend test runner
 │   └── smoke_test.sh          # Live HTTP API smoke tester
 ├── docker-compose.yml         # Containerized backend & database orchestration
-├── PROJECT_STATUS.md          # Team source of truth for progress and verification
+├── docs/                      # Screenshot, pitch deck, voice research
 └── README.md                  # Project overview and setup instructions
 ```
 
@@ -146,8 +146,6 @@ Every pull request must include a description using this checklist:
 ## 7. Keeping Documentation Up-to-Date
 
 When your changes are merged:
-* If you implemented, tested, or verified a feature, update its entry in `PROJECT_STATUS.md`.
-* Move features from `IMPLEMENTED - UNVERIFIED` to `VERIFIED` **only** if you have evidence (automated tests or reproducible device execution).
 * If you added or changed an API endpoint, update the API table in `README.md`.
 
 ---
