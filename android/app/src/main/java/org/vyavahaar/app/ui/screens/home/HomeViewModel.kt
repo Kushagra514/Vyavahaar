@@ -126,6 +126,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         tts?.stop()
 
         val trimmed = spokenText.trim()
+
+        if (trimmed.isBlank()) {
+            onSpeechSilence()
+            return
+        }
+
         val lower = trimmed.lowercase(Locale.ROOT)
 
         // If awaiting confirmation, process affirmative / negation responses directly
@@ -229,7 +235,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onSpeechSilence() {
-        val msg = "Aapki aawaz nahi sunai di. Kripya punah prayas karein."
+        val msg = "Aapki aawaz nahi sunai di. Kripya punah prayas karein"
         _uiState.value = _uiState.value.copy(
             voiceState = VoiceAssistantState.IDLE,
             assistantFeedback = msg,
@@ -238,7 +244,21 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         speak(msg)
     }
 
+    fun onSpeechCancelled() {
+        tts?.stop()
+        _uiState.value = _uiState.value.copy(
+            voiceState = VoiceAssistantState.IDLE,
+            recognizedTranscript = "",
+            assistantFeedback = "",
+            statusMessage = "Taiyaar",
+            activeToolCall = null,
+            showConfirmationDialog = false
+        )
+    }
+
     fun onSpeechError(error: String) {
+    tts?.stop()
+
         val msg = "Aawaz input mein samasya: $error"
         _uiState.value = _uiState.value.copy(
             voiceState = VoiceAssistantState.ERROR,
@@ -246,7 +266,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             statusMessage = "Aawaz asafal"
         )
     }
-
     fun dismissAssistant() {
         tts?.stop()
         _uiState.value = _uiState.value.copy(
