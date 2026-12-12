@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.widget.Toast
@@ -37,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -46,6 +48,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.vyavahaar.app.R
 import org.vyavahaar.app.theme.*
@@ -62,6 +66,7 @@ fun HomeScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     // String resources for non-Composable lambdas
     val homeFindEvents = stringResource(R.string.home_find_events)
@@ -100,44 +105,54 @@ fun HomeScreen(
         for (pkg in ridePackages) {
             val launchIntent = context.packageManager.getLaunchIntentForPackage(pkg)
             if (launchIntent != null) {
-                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(launchIntent)
-                launched = true
-                break
+                try {
+                    launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(launchIntent)
+                    launched = true
+                    break
+                } catch (_: Exception) {
+                    // Try next ride-hailing app, or fall back to Transport screen
+                }
             }
         }
         if (!launched) onNavigateToTransport()
     }
 
-    // Auto-redirect after a recognized voice intent (brief pause so spoken feedback starts first)
-    LaunchedEffect(uiState.voiceState, uiState.activeToolCall, uiState.showConfirmationDialog) {
-        val toolCall = uiState.activeToolCall
-        if (toolCall != null &&
-            uiState.voiceState == VoiceAssistantState.RESPONDING &&
-            !uiState.showConfirmationDialog
-        ) {
-            kotlinx.coroutines.delay(1500)
-            when (toolCall.toolName) {
-                "search_events" -> onNavigateToEvents()
-                "request_ride" -> {
-                    val requestType = toolCall.parameters["request_type"]?.toString()
-                    if (requestType == "CAB") {
-                        launchRideApp()
-                    } else {
-                        onNavigateToTransport()
+    val currentOnNavigateToEvents by rememberUpdatedState(onNavigateToEvents)
+    val currentLaunchRideApp by rememberUpdatedState(launchRideApp)
+    val currentOnNavigateToTransport by rememberUpdatedState(onNavigateToTransport)
+    val currentOnNavigateToPrescriptions by rememberUpdatedState(onNavigateToPrescriptions)
+    val currentOnNavigateToContacts by rememberUpdatedState(onNavigateToContacts)
+
+    // Execute allowlisted voice tools only from explicit one-shot ViewModel events
+    LaunchedEffect(viewModel) {
+        viewModel.executionEvents.collect { event ->
+            when (event) {
+                is ToolExecutionEvent.ExecuteTool -> {
+                    val handlers = HomeToolHandlers(
+                        onNavigateToEvents = currentOnNavigateToEvents,
+                        onExecuteEventsRsvp = {
+                            viewModel.executeEventsRsvp(event, currentOnNavigateToEvents)
+                        },
+                        onLaunchCabRide = currentLaunchRideApp,
+                        onNavigateToTransport = currentOnNavigateToTransport,
+                        onExecuteTransportStatus = {
+                            viewModel.executeTransportStatus(event, currentOnNavigateToTransport)
+                        },
+                        onNavigateToPrescriptions = currentOnNavigateToPrescriptions,
+                        onNavigateToContacts = currentOnNavigateToContacts,
+                        onOpenSosConfirmation = {
+                            sosCountdownPaused = false
+                            viewModel.openSosConfirmation()
+                        }
+                    )
+                    when (val result = HomeToolRouter.execute(event.toolCall, handlers)) {
+                        is ToolExecutionResult.Success -> viewModel.onToolExecutionSucceeded(event)
+                        is ToolExecutionResult.PendingAsync -> Unit
+                        is ToolExecutionResult.Failure -> viewModel.onToolExecutionFailed(event, result.reason)
                     }
                 }
-                "schedule_appointment" -> onNavigateToAppointments()
-                "scan_prescription", "search_medicine_information" -> onNavigateToPrescriptions()
-                "start_call" -> onNavigateToContacts()
-                "change_accessibility_settings" -> onNavigateToSettings()
-                "send_sos_alert" -> {
-                    sosCountdownPaused = false
-                    viewModel.openSosConfirmation()
-                }
-                else -> { }
             }
-            viewModel.dismissToolCall()
         }
     }
 
@@ -154,18 +169,24 @@ fun HomeScreen(
                 viewModel.onSpeechSilence()
             }
         } else {
-            viewModel.dismissAssistant()
+            viewModel.onSpeechCancelled()
         }
     }
 
-    fun startSpeechRecognitionIntent() {
-        viewModel.startListening()
+    fun launchActivitySpeechFallback(primaryLanguage: String) {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
-            putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
-            putExtra(RecognizerIntent.EXTRA_SUPPORTED_LANGUAGES, arrayListOf("hi-IN", "en-IN", "en-US"))
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, primaryLanguage)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                putExtra(
+                    RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH,
+                    RecognizerIntent.LANGUAGE_SWITCH_QUICK_RESPONSE
+                )
+                putExtra(
+                    RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES,
+                    arrayListOf("hi-IN", "en-IN")
+                )
+            }
             putExtra(RecognizerIntent.EXTRA_PROMPT, "Boliye, main sun raha hoon... (Speak now...)")
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         }
@@ -175,6 +196,45 @@ fun HomeScreen(
             Toast.makeText(context, "Aawaz input is device par uplabdh nahi hai.", Toast.LENGTH_SHORT).show()
             viewModel.onSpeechError("Voice input not supported on this device.")
         }
+    }
+
+    val currentFallbackLauncher by rememberUpdatedState(::launchActivitySpeechFallback)
+
+    val voiceInputController = remember(context, viewModel) {
+        VoiceInputController(
+            context = context,
+            callbacks = VoiceInputCallbacks(
+                onResult = { spokenText -> viewModel.stopListeningAndProcess(spokenText) },
+                onSilence = { viewModel.onSpeechSilence() },
+                onPermissionDenied = {
+                    showPermissionRationaleDialog = true
+                    viewModel.onPermissionDenied()
+                },
+                onError = { errorMsg -> viewModel.onSpeechError(errorMsg) },
+                onFallbackToActivityIntent = { primaryLanguage ->
+                    currentFallbackLauncher(primaryLanguage)
+                }
+            )
+        )
+    }
+
+    DisposableEffect(lifecycleOwner, voiceInputController) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && voiceInputController.isUsingServiceRecognizer) {
+                voiceInputController.cancel()
+                viewModel.onSpeechCancelled()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            voiceInputController.destroy()
+        }
+    }
+
+    fun startSpeechRecognitionIntent() {
+        viewModel.startListening()
+        voiceInputController.startListening(uiState.preferredLanguage)
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -323,6 +383,7 @@ fun HomeScreen(
             // Upper-middle: Red SOS Button matching reference screenshot
             Button(
                 onClick = {
+                    voiceInputController.cancel()
                     sosCountdownPaused = false
                     viewModel.openSosConfirmation()
                 },
@@ -378,7 +439,8 @@ fun HomeScreen(
                     .background(MicOrangeYellow)
                     .clickable {
                         if (uiState.isListening) {
-                            viewModel.dismissAssistant()
+                            voiceInputController.cancel()
+                            viewModel.onSpeechCancelled()
                         } else if (uiState.voiceState == VoiceAssistantState.IDLE || 
                                    uiState.voiceState == VoiceAssistantState.ERROR || 
                                    uiState.voiceState == VoiceAssistantState.RESPONDING) {
@@ -427,17 +489,26 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 AssistChip(
-                    onClick = { viewModel.stopListeningAndProcess(homeFindEvents) },
+                    onClick = {
+                        voiceInputController.cancel()
+                        viewModel.stopListeningAndProcess(homeFindEvents)
+                    },
                     label = { Text(eventsTab, style = MaterialTheme.typography.bodyMedium) },
                     leadingIcon = { Icon(Icons.Default.DateRange, contentDescription = null, Modifier.size(18.dp)) }
                 )
                 AssistChip(
-                    onClick = { viewModel.stopListeningAndProcess(homeBookCab) },
+                    onClick = {
+                        voiceInputController.cancel()
+                        viewModel.stopListeningAndProcess(homeBookCab)
+                    },
                     label = { Text(cabAmbulance, style = MaterialTheme.typography.bodyMedium) },
                     leadingIcon = { Icon(Icons.Default.DirectionsCar, contentDescription = null, Modifier.size(18.dp)) }
                 )
                 AssistChip(
-                    onClick = { viewModel.stopListeningAndProcess(homeCallContact) },
+                    onClick = {
+                        voiceInputController.cancel()
+                        viewModel.stopListeningAndProcess(homeCallContact)
+                    },
                     label = { Text(contactsCall, style = MaterialTheme.typography.bodyMedium) },
                     leadingIcon = { Icon(Icons.Default.Call, contentDescription = null, Modifier.size(18.dp)) }
                 )
@@ -454,19 +525,33 @@ fun HomeScreen(
                         .padding(top = 16.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.VolumeUp,
-                                contentDescription = null,
-                                tint = TerracottaPrimary
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(R.string.app_name) + " " + stringResource(R.string.home_voice_assistant),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = TerracottaPrimary
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.VolumeUp,
+                                    contentDescription = null,
+                                    tint = if (uiState.isSpeaking) ForestGreen else TerracottaPrimary
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.app_name) + " " + stringResource(R.string.home_voice_assistant),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TerracottaPrimary
+                                )
+                            }
+                            if (uiState.isSpeaking) {
+                                Text(
+                                    text = "Bol rahe hain...",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ForestGreen
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
@@ -474,37 +559,6 @@ fun HomeScreen(
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        if (uiState.activeToolCall != null) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Button(
-                                onClick = {
-                                    when (uiState.activeToolCall?.toolName) {
-                                        "search_events" -> onNavigateToEvents()
-                                        "request_ride" -> onNavigateToTransport()
-                                        "schedule_appointment" -> onNavigateToAppointments()
-                                        "scan_prescription" -> onNavigateToPrescriptions()
-                                        "start_call" -> onNavigateToContacts()
-                                        "change_accessibility_settings" -> onNavigateToSettings()
-                                        "send_sos_alert" -> {
-                                            sosCountdownPaused = false
-                                            viewModel.openSosConfirmation()
-                                        }
-                                        else -> viewModel.dismissAssistant()
-                                    }
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (uiState.activeToolCall?.toolName == "send_sos_alert") SosCrimson else TerracottaPrimary
-                                )
-                            ) {
-                                Text(
-                                    text = if (uiState.activeToolCall?.toolName == "send_sos_alert") 
-                                        stringResource(R.string.home_emergency_help) 
-                                        else stringResource(R.string.common_ok) + " (" + stringResource(R.string.home_open) + ")",
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -513,7 +567,7 @@ fun HomeScreen(
         }
 
         // Consequential Action Confirmation Dialog
-        if (uiState.showConfirmationDialog) {
+        if (uiState.showConfirmationDialog && uiState.activeToolCall != null) {
             AlertDialog(
                 onDismissRequest = { viewModel.dismissAssistant() },
                 title = {

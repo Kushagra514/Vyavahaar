@@ -79,4 +79,18 @@ class TransportRepository(
             Result.failure(e)
         }
     }
+
+    suspend fun getTransportRequests(): Result<List<TransportDto>> {
+        return try {
+            val token = preferences.authToken.firstOrNull() ?: ""
+            val response = api.getTransportRequests("Bearer $token")
+            if (response.isSuccessful && response.body() != null) {
+                Result.success(response.body()!!)
+            } else {
+                Result.failure(Exception(response.errorBody()?.string() ?: "Failed to load transport status"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }

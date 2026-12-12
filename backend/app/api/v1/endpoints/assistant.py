@@ -13,7 +13,8 @@ def process_voice_command(
 ):
     return voice_assistant_service.process_command(
         transcript=payload.transcript,
-        detected_language=payload.detected_language or "hi"
+        detected_language=payload.detected_language or "hi",
+        context_screen=payload.context_screen or "HOME"
     )
 
 @router.get("/supported-tools", response_model=List[str])

@@ -46,6 +46,20 @@ fun TransportScreen(
     var currentTransport by remember { mutableStateOf<TransportDto?>(null) }
     var isLoading by remember { mutableStateOf(false) }
 
+    // Load latest active booking so Transport status is visible immediately when opened
+    LaunchedEffect(Unit) {
+        isLoading = true
+        val res = transportRepo.getTransportRequests()
+        isLoading = false
+        res.onSuccess { requests ->
+            val latestActive = requests.firstOrNull { it.status != "CANCELLED" }
+            if (latestActive != null) {
+                currentTransport = latestActive
+                selectedMode = latestActive.requestType
+            }
+        }
+    }
+
     // String resources for non-Composable lambdas
     val transportModeCab = stringResource(R.string.transport_mode_cab)
     val transportModeAmbulance = stringResource(R.string.transport_mode_ambulance)

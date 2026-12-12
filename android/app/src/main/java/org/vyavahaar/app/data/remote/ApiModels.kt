@@ -49,7 +49,8 @@ data class ProfileUpdateDto(
 
 data class VoiceCommandRequestDto(
     @SerializedName("transcript") val transcript: String,
-    @SerializedName("detected_language") val detectedLanguage: String? = "hi"
+    @SerializedName("detected_language") val detectedLanguage: String? = "hi",
+    @SerializedName("context_screen") val contextScreen: String = "HOME"
 )
 
 data class AllowlistedToolCallDto(

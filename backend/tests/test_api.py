@@ -77,8 +77,8 @@ def test_voice_assistant_commands():
         json={"transcript": "Bachao, emergency hai, 112 ko call lagao"}
     )
     assert sos_resp.status_code == 200
-    assert sos_resp.json()["intent"] == "send_sos_alert"
-    assert sos_resp.json()["tool_call"]["tool_name"] == "send_sos_alert"
+    assert sos_resp.json()["intent"] == "sos_trigger"
+    assert sos_resp.json()["tool_call"]["tool_name"] == "sos_trigger"
 
     # Test Satsang command
     satsang_resp = client.post(
@@ -87,7 +87,8 @@ def test_voice_assistant_commands():
         json={"transcript": "Mujhe aaj ke satsang dikhao"}
     )
     assert satsang_resp.status_code == 200
-    assert satsang_resp.json()["intent"] == "search_events"
+    assert satsang_resp.json()["intent"] == "events_list"
+    assert satsang_resp.json()["tool_call"]["tool_name"] == "events_list"
     assert satsang_resp.json()["tool_call"]["parameters"]["category"] == "Satsang"
 
     # Test Cab booking command
@@ -97,18 +98,19 @@ def test_voice_assistant_commands():
         json={"transcript": "Mere liye mandir ke liye ek cab book karo"}
     )
     assert cab_resp.status_code == 200
-    assert cab_resp.json()["intent"] == "request_ride"
+    assert cab_resp.json()["intent"] == "transport_book"
+    assert cab_resp.json()["tool_call"]["tool_name"] == "transport_book"
     assert cab_resp.json()["tool_call"]["requires_confirmation"] is True
 
-    # Test Text size accessibility command
-    font_resp = client.post(
+    # Test Transport status command
+    status_resp = client.post(
         "/api/v1/assistant/process-command",
         headers=headers,
-        json={"transcript": "Text size bada kar do"}
+        json={"transcript": "Meri cab ka status kya hai"}
     )
-    assert font_resp.status_code == 200
-    assert font_resp.json()["intent"] == "change_accessibility_settings"
-    assert font_resp.json()["tool_call"]["parameters"]["font_scale"] == 1.4
+    assert status_resp.status_code == 200
+    assert status_resp.json()["intent"] == "transport_status"
+    assert status_resp.json()["tool_call"]["tool_name"] == "transport_status"
 
 def test_events_discovery_and_registration():
     verify_resp = client.post("/api/v1/auth/verify-otp", json={"phone_number": "+919876543210", "otp_code": "123456"})
