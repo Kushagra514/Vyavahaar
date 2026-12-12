@@ -4,12 +4,17 @@ import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.vyavahaar.app.data.local.PreferencesDataStore
 import org.vyavahaar.app.data.remote.AllowlistedToolCallDto
@@ -19,6 +24,8 @@ import org.vyavahaar.app.data.remote.SosAlertResponseDto
 import org.vyavahaar.app.data.remote.VoiceCommandResponseDto
 import org.vyavahaar.app.data.repository.AssistantRepository
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
 enum class VoiceAssistantState {
     IDLE,
@@ -46,6 +53,7 @@ data class HomeUiState(
     val preferredLanguage: String = "hi",
     val fontScale: Float = 1.2f,
     val voiceState: VoiceAssistantState = VoiceAssistantState.IDLE,
+    val isSpeaking: Boolean = false,
     val recognizedTranscript: String = "",
     val assistantFeedback: String = "",
     val activeToolCall: AllowlistedToolCallDto? = null,
@@ -61,6 +69,14 @@ data class HomeUiState(
     val isListening: Boolean get() = voiceState == VoiceAssistantState.LISTENING
 }
 
+sealed class ToolExecutionEvent {
+    data class ExecuteTool(
+        val toolCall: AllowlistedToolCallDto,
+        val spokenFeedback: String,
+        val wasConfirmed: Boolean
+    ) : ToolExecutionEvent()
+}
+
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val preferences = PreferencesDataStore(application)
@@ -69,23 +85,30 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
+    private val _executionEvents = Channel<ToolExecutionEvent>(Channel.BUFFERED)
+    val executionEvents: Flow<ToolExecutionEvent> = _executionEvents.receiveAsFlow()
+
     private var tts: TextToSpeech? = null
+    @Volatile
+    private var isTtsReady: Boolean = false
+    private val utteranceSequence = AtomicLong(0L)
+    private val activeUtteranceId = AtomicReference<String?>(null)
 
     init {
         initTts()
         viewModelScope.launch {
             preferences.userName.collect { name ->
-                _uiState.value = _uiState.value.copy(userName = name)
+                _uiState.update { it.copy(userName = name) }
             }
         }
         viewModelScope.launch {
             preferences.preferredLanguage.collect { lang ->
-                _uiState.value = _uiState.value.copy(preferredLanguage = lang)
+                _uiState.update { it.copy(preferredLanguage = lang) }
             }
         }
         viewModelScope.launch {
             preferences.fontScale.collect { scale ->
-                _uiState.value = _uiState.value.copy(fontScale = scale)
+                _uiState.update { it.copy(fontScale = scale) }
             }
         }
     }
@@ -93,6 +116,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private fun initTts() {
         tts = TextToSpeech(getApplication()) { status ->
             if (status == TextToSpeech.SUCCESS) {
+                isTtsReady = true
                 // Tiered Fallback: hi-IN -> en-IN -> en-US/ENGLISH
                 val hiResult = tts?.setLanguage(Locale("hi", "IN"))
                 if (hiResult == TextToSpeech.LANG_MISSING_DATA || hiResult == TextToSpeech.LANG_NOT_SUPPORTED) {
@@ -101,29 +125,103 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                         tts?.language = Locale.ENGLISH
                     }
                 }
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {
+                        if (utteranceId == null || utteranceId != activeUtteranceId.get()) return
+                        _uiState.update { it.copy(isSpeaking = true) }
+                    }
+
+                    override fun onDone(utteranceId: String?) {
+                        if (utteranceId == null || !activeUtteranceId.compareAndSet(utteranceId, null)) return
+                        finishSpeech(errorOccurred = false)
+                    }
+
+                    override fun onError(utteranceId: String?, errorCode: Int) {
+                        if (utteranceId == null || !activeUtteranceId.compareAndSet(utteranceId, null)) return
+                        finishSpeech(errorOccurred = true)
+                    }
+
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) {
+                        if (utteranceId == null || !activeUtteranceId.compareAndSet(utteranceId, null)) return
+                        finishSpeech(errorOccurred = true)
+                    }
+
+                    override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                        if (utteranceId == null || !activeUtteranceId.compareAndSet(utteranceId, null)) return
+                        finishSpeech(errorOccurred = false)
+                    }
+                })
+            } else {
+                isTtsReady = false
+                activeUtteranceId.set(null)
+                finishSpeech(errorOccurred = true)
             }
         }
     }
 
+    private fun stopSpeech() {
+        activeUtteranceId.set(null)
+        tts?.stop()
+        _uiState.update { it.copy(isSpeaking = false) }
+    }
+
+    private fun finishSpeech(errorOccurred: Boolean) {
+        _uiState.update { current ->
+            val returnToIdle = current.voiceState == VoiceAssistantState.RESPONDING
+            current.copy(
+                isSpeaking = false,
+                voiceState = if (returnToIdle) VoiceAssistantState.IDLE else current.voiceState,
+                statusMessage = when {
+                    errorOccurred && returnToIdle -> "Aawaz bolne mein samasya"
+                    returnToIdle -> "Taiyaar"
+                    else -> current.statusMessage
+                }
+            )
+        }
+    }
+
     fun speak(text: String) {
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "VyavahaarTts")
+        if (text.isBlank()) {
+            stopSpeech()
+            finishSpeech(errorOccurred = false)
+            return
+        }
+
+        val engine = tts
+        if (engine == null || !isTtsReady) {
+            activeUtteranceId.set(null)
+            finishSpeech(errorOccurred = true)
+            return
+        }
+
+        val utteranceId = "VyavahaarTts-${utteranceSequence.incrementAndGet()}"
+        activeUtteranceId.set(utteranceId)
+        val result = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        if (result != TextToSpeech.SUCCESS) {
+            if (activeUtteranceId.compareAndSet(utteranceId, null)) {
+                finishSpeech(errorOccurred = true)
+            }
+        }
     }
 
     fun startListening() {
         // Prevent acoustic feedback echo: stop TTS engine before opening mic
-        tts?.stop()
+        stopSpeech()
 
-        _uiState.value = _uiState.value.copy(
-            voiceState = VoiceAssistantState.LISTENING,
-            recognizedTranscript = "",
-            assistantFeedback = "Suniye, main sun raha hoon... (Listening...)",
-            statusMessage = "Listening..."
-        )
+        _uiState.update {
+            it.copy(
+                voiceState = VoiceAssistantState.LISTENING,
+                recognizedTranscript = "",
+                assistantFeedback = "Suniye, main sun raha hoon... (Listening...)",
+                statusMessage = "Listening..."
+            )
+        }
     }
 
     fun stopListeningAndProcess(spokenText: String) {
         // Stop any active TTS
-        tts?.stop()
+        stopSpeech()
 
         val trimmed = spokenText.trim()
 
@@ -134,25 +232,28 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
         val lower = trimmed.lowercase(Locale.ROOT)
 
-        // If awaiting confirmation, process affirmative / negation responses directly
+        // If awaiting confirmation, process negation / affirmative responses directly
         if (_uiState.value.voiceState == VoiceAssistantState.AWAITING_CONFIRMATION || _uiState.value.showConfirmationDialog) {
-            val affirmativeWords = listOf("haan", "ha", "yes", "theek hai", "confirm", "kar do", "aage badho", "ok")
-            val negativeWords = listOf("nahi", "na", "no", "cancel", "mat karo", "rok do", "band karo")
-
-            if (affirmativeWords.any { lower.contains(it) }) {
-                confirmConsequentialAction()
-                return
-            } else if (negativeWords.any { lower.contains(it) }) {
-                cancelConsequentialAction()
-                return
+            when (classifyConfirmationResponse(lower)) {
+                false -> {
+                    cancelConsequentialAction()
+                    return
+                }
+                true -> {
+                    confirmConsequentialAction()
+                    return
+                }
+                null -> Unit
             }
         }
 
-        _uiState.value = _uiState.value.copy(
-            voiceState = VoiceAssistantState.INTERPRETING,
-            recognizedTranscript = trimmed,
-            statusMessage = "Anurodh samajh rahe hain... (Interpreting request...)"
-        )
+        _uiState.update {
+            it.copy(
+                voiceState = VoiceAssistantState.INTERPRETING,
+                recognizedTranscript = trimmed,
+                statusMessage = "Anurodh samajh rahe hain... (Interpreting request...)"
+            )
+        }
 
         viewModelScope.launch {
             val result = assistantRepo.processVoiceCommand(trimmed)
@@ -161,155 +262,337 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             }.onFailure { error ->
                 val msg = error.message ?: ""
                 if (msg.startsWith("NOT_AUTHENTICATED")) {
-                    _uiState.value = _uiState.value.copy(
-                        voiceState = VoiceAssistantState.ERROR,
-                        assistantFeedback = "Please log in first to use voice commands. Open Login screen and use OTP 123456.",
-                        statusMessage = "Login required"
-                    )
+                    _uiState.update {
+                        it.copy(
+                            voiceState = VoiceAssistantState.ERROR,
+                            activeToolCall = null,
+                            showConfirmationDialog = false,
+                            confirmationPrompt = "",
+                            assistantFeedback = "Please log in first to use voice commands. Open Login screen and use OTP 123456.",
+                            statusMessage = "Login required"
+                        )
+                    }
                     speak("Please log in first to use voice commands.")
                 } else {
                     val fallbackMsg = "Kshama karein, network error aayi. Kripya punah prayas karein."
-                    _uiState.value = _uiState.value.copy(
-                        voiceState = VoiceAssistantState.ERROR,
-                        assistantFeedback = fallbackMsg,
-                        statusMessage = "Sampark nahi ho saka"
-                    )
+                    _uiState.update {
+                        it.copy(
+                            voiceState = VoiceAssistantState.ERROR,
+                            activeToolCall = null,
+                            showConfirmationDialog = false,
+                            confirmationPrompt = "",
+                            assistantFeedback = fallbackMsg,
+                            statusMessage = "Sampark nahi ho saka"
+                        )
+                    }
                     speak(fallbackMsg)
                 }
             }
         }
     }
 
+    private fun classifyConfirmationResponse(lowerText: String): Boolean? {
+        val tokens = lowerText.split(Regex("[\\s,।.!?]+")).filter { it.isNotBlank() }
+
+        val negativeTokens = setOf(
+            "nahi", "na", "no", "cancel", "abort",
+            "नहीं", "नही", "ना", "रद्द", "रुको"
+        )
+        val negativePhrases = listOf(
+            "mat karo", "mat karna", "rok do", "band karo", "rehne do",
+            "don't", "dont", "do not",
+            "मत करो", "मत करना", "रोक दो", "बंद करो", "रद्द करो", "छोड़ दो", "नहीं चाहिए"
+        )
+
+        if (tokens.any { it in negativeTokens } || negativePhrases.any { lowerText.contains(it) }) {
+            return false
+        }
+
+        val affirmativeTokens = setOf(
+            "haan", "ha", "yes", "confirm", "ok", "okay", "sure",
+            "हाँ", "हां", "जी", "पुष्टि"
+        )
+        val affirmativePhrases = listOf(
+            "theek hai", "sahi hai", "kar do", "aage badho",
+            "ठीक है", "सही है", "कर दो", "आगे बढ़ो", "शुरू करो", "बढ़ाओ"
+        )
+
+        if (tokens.any { it in affirmativeTokens } || affirmativePhrases.any { lowerText.contains(it) }) {
+            return true
+        }
+
+        return null
+    }
+
     private fun handleAssistantResponse(resp: VoiceCommandResponseDto) {
-        speak(resp.spokenFeedback)
-        if (resp.toolCall != null && resp.toolCall.requiresConfirmation) {
-            _uiState.value = _uiState.value.copy(
-                voiceState = VoiceAssistantState.AWAITING_CONFIRMATION,
-                assistantFeedback = resp.spokenFeedback,
-                activeToolCall = resp.toolCall,
-                showConfirmationDialog = true,
-                confirmationPrompt = resp.toolCall.confirmationPrompt ?: resp.spokenFeedback,
-                statusMessage = "Pushti ka intezaar hai (Confirmation required)"
-            )
-        } else {
-            _uiState.value = _uiState.value.copy(
-                voiceState = VoiceAssistantState.RESPONDING,
-                assistantFeedback = resp.spokenFeedback,
-                activeToolCall = resp.toolCall,
-                showConfirmationDialog = false,
-                statusMessage = "Anurodh poora hua (Request completed)"
-            )
+        val toolCall = resp.toolCall
+        when {
+            toolCall != null && toolCall.requiresConfirmation -> {
+                _uiState.update {
+                    it.copy(
+                        voiceState = VoiceAssistantState.AWAITING_CONFIRMATION,
+                        assistantFeedback = resp.spokenFeedback,
+                        activeToolCall = toolCall,
+                        showConfirmationDialog = true,
+                        confirmationPrompt = toolCall.confirmationPrompt ?: resp.spokenFeedback,
+                        statusMessage = "Pushti ka intezaar hai (Confirmation required)"
+                    )
+                }
+                speak(resp.spokenFeedback)
+            }
+            toolCall != null -> {
+                _uiState.update {
+                    it.copy(
+                        voiceState = VoiceAssistantState.EXECUTING,
+                        activeToolCall = null,
+                        showConfirmationDialog = false,
+                        confirmationPrompt = "",
+                        statusMessage = "Karya shuru kiya ja raha hai... (Executing...)"
+                    )
+                }
+                _executionEvents.trySend(
+                    ToolExecutionEvent.ExecuteTool(
+                        toolCall = toolCall,
+                        spokenFeedback = resp.spokenFeedback,
+                        wasConfirmed = false
+                    )
+                )
+            }
+            else -> {
+                val hasSpeech = resp.spokenFeedback.isNotBlank()
+                _uiState.update {
+                    it.copy(
+                        voiceState = if (hasSpeech) VoiceAssistantState.RESPONDING else VoiceAssistantState.IDLE,
+                        assistantFeedback = resp.spokenFeedback,
+                        activeToolCall = null,
+                        showConfirmationDialog = false,
+                        confirmationPrompt = "",
+                        statusMessage = if (hasSpeech) "Anurodh poora hua (Request completed)" else "Taiyaar"
+                    )
+                }
+                if (hasSpeech) {
+                    speak(resp.spokenFeedback)
+                }
+            }
         }
     }
 
     fun confirmConsequentialAction() {
-        val feedback = "Karya safaltapoorvak aage badha diya gaya hai."
-        _uiState.value = _uiState.value.copy(
-            voiceState = VoiceAssistantState.RESPONDING,
-            showConfirmationDialog = false,
-            assistantFeedback = feedback,
-            statusMessage = "Pushti safal"
+        val pendingTool = _uiState.value.activeToolCall
+        if (pendingTool == null) {
+            _uiState.update {
+                it.copy(
+                    voiceState = VoiceAssistantState.IDLE,
+                    activeToolCall = null,
+                    showConfirmationDialog = false,
+                    confirmationPrompt = "",
+                    statusMessage = "Taiyaar"
+                )
+            }
+            return
+        }
+
+        stopSpeech()
+        _uiState.update {
+            it.copy(
+                voiceState = VoiceAssistantState.EXECUTING,
+                showConfirmationDialog = false,
+                activeToolCall = null,
+                confirmationPrompt = "",
+                statusMessage = "Karya shuru kiya ja raha hai... (Executing...)"
+            )
+        }
+        _executionEvents.trySend(
+            ToolExecutionEvent.ExecuteTool(
+                toolCall = pendingTool,
+                spokenFeedback = "Karya safaltapoorvak aage badha diya gaya hai.",
+                wasConfirmed = true
+            )
         )
-        speak(feedback)
+    }
+
+    fun onToolExecutionSucceeded(event: ToolExecutionEvent.ExecuteTool) {
+        val status = if (event.wasConfirmed) {
+            "Pushti safal"
+        } else {
+            "Anurodh poora hua (Request completed)"
+        }
+        val shouldSpeakFeedback = event.toolCall.toolName != "send_sos_alert" && event.spokenFeedback.isNotBlank()
+        val hasActiveSpeech = shouldSpeakFeedback ||
+            (event.toolCall.toolName == "send_sos_alert" && activeUtteranceId.get() != null)
+        _uiState.update {
+            it.copy(
+                voiceState = if (hasActiveSpeech) VoiceAssistantState.RESPONDING else VoiceAssistantState.IDLE,
+                activeToolCall = null,
+                showConfirmationDialog = false,
+                confirmationPrompt = "",
+                assistantFeedback = event.spokenFeedback,
+                statusMessage = if (hasActiveSpeech) status else "Taiyaar"
+            )
+        }
+        if (shouldSpeakFeedback) {
+            speak(event.spokenFeedback)
+        }
+    }
+
+    fun onToolExecutionFailed(event: ToolExecutionEvent.ExecuteTool, reason: String) {
+        stopSpeech()
+        val fallbackMsg = "Kshama karein, yeh karya poora nahi ho saka. Kripya punah prayas karein."
+        _uiState.update {
+            it.copy(
+                voiceState = VoiceAssistantState.ERROR,
+                activeToolCall = null,
+                showConfirmationDialog = false,
+                confirmationPrompt = "",
+                assistantFeedback = fallbackMsg,
+                statusMessage = "Karya asafal: $reason"
+            )
+        }
+        speak(fallbackMsg)
     }
 
     fun cancelConsequentialAction() {
+        stopSpeech()
         val feedback = "Theek hai, karya radd kar diya gaya hai."
-        _uiState.value = _uiState.value.copy(
-            voiceState = VoiceAssistantState.IDLE,
-            showConfirmationDialog = false,
-            activeToolCall = null,
-            assistantFeedback = feedback,
-            statusMessage = "Radd kiya gaya"
-        )
+        _uiState.update {
+            it.copy(
+                voiceState = VoiceAssistantState.IDLE,
+                showConfirmationDialog = false,
+                activeToolCall = null,
+                confirmationPrompt = "",
+                assistantFeedback = feedback,
+                statusMessage = "Radd kiya gaya"
+            )
+        }
         speak(feedback)
     }
 
     fun onPermissionDenied() {
+        stopSpeech()
         val msg = "Aawaz suvidha ke liye microphone ki anumati avashyak hai."
-        _uiState.value = _uiState.value.copy(
-            voiceState = VoiceAssistantState.ERROR,
-            assistantFeedback = msg,
-            statusMessage = "Microphone anumati asweekar"
-        )
+        _uiState.update {
+            it.copy(
+                voiceState = VoiceAssistantState.ERROR,
+                activeToolCall = null,
+                showConfirmationDialog = false,
+                confirmationPrompt = "",
+                assistantFeedback = msg,
+                statusMessage = "Microphone anumati asweekar"
+            )
+        }
     }
 
     fun onSpeechSilence() {
+        stopSpeech()
         val msg = "Aapki aawaz nahi sunai di. Kripya punah prayas karein"
-        _uiState.value = _uiState.value.copy(
-            voiceState = VoiceAssistantState.IDLE,
-            assistantFeedback = msg,
-            statusMessage = "Taiyaar"
-        )
+        _uiState.update {
+            it.copy(
+                voiceState = VoiceAssistantState.IDLE,
+                activeToolCall = null,
+                showConfirmationDialog = false,
+                confirmationPrompt = "",
+                assistantFeedback = msg,
+                statusMessage = "Taiyaar"
+            )
+        }
         speak(msg)
     }
 
     fun onSpeechCancelled() {
-        tts?.stop()
-        _uiState.value = _uiState.value.copy(
-            voiceState = VoiceAssistantState.IDLE,
-            recognizedTranscript = "",
-            assistantFeedback = "",
-            statusMessage = "Taiyaar",
-            activeToolCall = null,
-            showConfirmationDialog = false
-        )
+        stopSpeech()
+        _uiState.update {
+            it.copy(
+                voiceState = VoiceAssistantState.IDLE,
+                recognizedTranscript = "",
+                assistantFeedback = "",
+                statusMessage = "Taiyaar",
+                activeToolCall = null,
+                showConfirmationDialog = false,
+                confirmationPrompt = ""
+            )
+        }
     }
 
     fun onSpeechError(error: String) {
-    tts?.stop()
-
+        stopSpeech()
         val msg = "Aawaz input mein samasya: $error"
-        _uiState.value = _uiState.value.copy(
-            voiceState = VoiceAssistantState.ERROR,
-            assistantFeedback = msg,
-            statusMessage = "Aawaz asafal"
-        )
+        _uiState.update {
+            it.copy(
+                voiceState = VoiceAssistantState.ERROR,
+                activeToolCall = null,
+                showConfirmationDialog = false,
+                confirmationPrompt = "",
+                assistantFeedback = msg,
+                statusMessage = "Aawaz asafal"
+            )
+        }
     }
+
     fun dismissAssistant() {
-        tts?.stop()
-        _uiState.value = _uiState.value.copy(
-            voiceState = VoiceAssistantState.IDLE,
-            activeToolCall = null,
-            showConfirmationDialog = false,
-            recognizedTranscript = "",
-            assistantFeedback = "",
-            statusMessage = "Sabhi sevaayein taiyaar hain"
-        )
+        stopSpeech()
+        _uiState.update {
+            it.copy(
+                voiceState = VoiceAssistantState.IDLE,
+                activeToolCall = null,
+                showConfirmationDialog = false,
+                confirmationPrompt = "",
+                recognizedTranscript = "",
+                assistantFeedback = "",
+                statusMessage = "Sabhi sevaayein taiyaar hain"
+            )
+        }
     }
 
     fun dismissToolCall() {
-        _uiState.value = _uiState.value.copy(
-            activeToolCall = null,
-            showConfirmationDialog = false
-        )
+        stopSpeech()
+        _uiState.update { current ->
+            val nextVoiceState = if (
+                current.voiceState == VoiceAssistantState.AWAITING_CONFIRMATION ||
+                current.voiceState == VoiceAssistantState.EXECUTING
+            ) {
+                VoiceAssistantState.IDLE
+            } else {
+                current.voiceState
+            }
+            current.copy(
+                voiceState = nextVoiceState,
+                activeToolCall = null,
+                showConfirmationDialog = false,
+                confirmationPrompt = "",
+                statusMessage = if (nextVoiceState == VoiceAssistantState.IDLE) "Taiyaar" else current.statusMessage
+            )
+        }
     }
 
     fun openSosConfirmation() {
-        tts?.stop()
-        _uiState.value = _uiState.value.copy(
-            sosState = SosEmergencyState.CONFIRMING,
-            sosAlertResponse = null,
-            sosErrorReason = null,
-            statusMessage = "SOS Suraksha Khuli Hai (SOS Protection Active)"
-        )
+        stopSpeech()
+        _uiState.update {
+            it.copy(
+                sosState = SosEmergencyState.CONFIRMING,
+                sosAlertResponse = null,
+                sosErrorReason = null,
+                statusMessage = "SOS Suraksha Khuli Hai (SOS Protection Active)"
+            )
+        }
         speak("Aapatkaal suraksha khuli hai. Galti se daba ho toh hara cancel button dabayein, ya sahayata chunein.")
     }
 
     fun cancelSos(autoTimeout: Boolean = false) {
-        tts?.stop()
+        stopSpeech()
         val feedback = if (autoTimeout) {
             "Koi vikalp nahi chuna gaya, aapatkaal window surakshit roop se band kar di gayi."
         } else {
             "Theek hai, aapatkaal alert radd kar diya gaya hai. Aap surakshit hain."
         }
-        _uiState.value = _uiState.value.copy(
-            sosState = SosEmergencyState.IDLE,
-            sosAlertResponse = null,
-            sosErrorReason = null,
-            assistantFeedback = feedback,
-            statusMessage = "Sabhi sevaayein taiyaar hain"
-        )
+        _uiState.update {
+            it.copy(
+                sosState = SosEmergencyState.IDLE,
+                sosAlertResponse = null,
+                sosErrorReason = null,
+                assistantFeedback = feedback,
+                statusMessage = "Sabhi sevaayein taiyaar hain"
+            )
+        }
         speak(feedback)
     }
 
@@ -334,7 +617,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun triggerSos(onDirectCall: (Intent) -> Unit) {
-        tts?.stop()
+        stopSpeech()
         speak("112 emergency dialing shuru kar rahe hain.")
         val callIntent = Intent(Intent.ACTION_DIAL).apply {
             data = Uri.parse("tel:112")
@@ -359,15 +642,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun simulateSosOfflineFailure() {
-        tts?.stop()
+        stopSpeech()
         val errMsg = "Internet sampark vifal raha, parantu ghabrayein nahi. Aap seedha 112 par call kar sakte hain."
-        _uiState.value = _uiState.value.copy(
-            sosState = SosEmergencyState.ERROR_OFFLINE_FALLBACK,
-            sosAlertResponse = null,
-            sosErrorReason = "Simulated Offline / Server Unreachable (HTTP 503) — Direct 112 Fallback Active",
-            assistantFeedback = errMsg,
-            statusMessage = "OFFLINE_112_FALLBACK_ACTIVE"
-        )
+        _uiState.update {
+            it.copy(
+                sosState = SosEmergencyState.ERROR_OFFLINE_FALLBACK,
+                sosAlertResponse = null,
+                sosErrorReason = "Simulated Offline / Server Unreachable (HTTP 503) — Direct 112 Fallback Active",
+                assistantFeedback = errMsg,
+                statusMessage = "OFFLINE_112_FALLBACK_ACTIVE"
+            )
+        }
         speak(errMsg)
     }
 
@@ -433,7 +718,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
-        tts?.stop()
+        stopSpeech()
+        isTtsReady = false
+        tts?.setOnUtteranceProgressListener(null)
         tts?.shutdown()
+        tts = null
     }
 }
