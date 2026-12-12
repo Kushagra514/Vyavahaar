@@ -4,34 +4,53 @@ import org.vyavahaar.app.data.remote.AllowlistedToolCallDto
 
 sealed class ToolExecutionResult {
     data object Success : ToolExecutionResult()
+    data object PendingAsync : ToolExecutionResult()
     data class Failure(val reason: String) : ToolExecutionResult()
 }
 
 data class HomeToolHandlers(
     val onNavigateToEvents: () -> Unit,
+    val onExecuteEventsRsvp: (AllowlistedToolCallDto) -> Unit,
     val onLaunchCabRide: () -> Unit,
     val onNavigateToTransport: () -> Unit,
-    val onNavigateToAppointments: () -> Unit,
+    val onExecuteTransportStatus: (AllowlistedToolCallDto) -> Unit,
     val onNavigateToPrescriptions: () -> Unit,
     val onNavigateToContacts: () -> Unit,
-    val onNavigateToSettings: () -> Unit,
     val onOpenSosConfirmation: () -> Unit
 )
 
 object HomeToolRouter {
 
+    val ALLOWED_TOOL_NAMES: Set<String> = setOf(
+        "events_list",
+        "events_rsvp",
+        "transport_book",
+        "transport_status",
+        "medicine_search",
+        "call_caregiver",
+        "sos_trigger"
+    )
+
     fun execute(
         toolCall: AllowlistedToolCallDto,
         handlers: HomeToolHandlers
     ): ToolExecutionResult {
+        if (toolCall.toolName !in ALLOWED_TOOL_NAMES) {
+            return ToolExecutionResult.Failure("Unsupported tool: ${toolCall.toolName}")
+        }
+
         return try {
             when (toolCall.toolName) {
-                "search_events" -> {
+                "events_list" -> {
                     handlers.onNavigateToEvents()
                     ToolExecutionResult.Success
                 }
-                "request_ride" -> {
-                    val requestType = toolCall.parameters["request_type"]?.toString()
+                "events_rsvp" -> {
+                    handlers.onExecuteEventsRsvp(toolCall)
+                    ToolExecutionResult.PendingAsync
+                }
+                "transport_book" -> {
+                    val requestType = toolCall.parameters["request_type"]?.toString()?.uppercase()
                     if (requestType == "CAB") {
                         handlers.onLaunchCabRide()
                     } else {
@@ -39,62 +58,21 @@ object HomeToolRouter {
                     }
                     ToolExecutionResult.Success
                 }
-                "schedule_appointment" -> {
-                    handlers.onNavigateToAppointments()
-                    ToolExecutionResult.Success
+                "transport_status" -> {
+                    handlers.onExecuteTransportStatus(toolCall)
+                    ToolExecutionResult.PendingAsync
                 }
-                "scan_prescription", "search_medicine_information" -> {
+                "medicine_search" -> {
                     handlers.onNavigateToPrescriptions()
                     ToolExecutionResult.Success
                 }
-                "start_call" -> {
+                "call_caregiver" -> {
                     handlers.onNavigateToContacts()
                     ToolExecutionResult.Success
                 }
-                "change_accessibility_settings" -> {
-                    handlers.onNavigateToSettings()
-                    ToolExecutionResult.Success
-                }
-                "send_sos_alert" -> {
+                "sos_trigger" -> {
                     handlers.onOpenSosConfirmation()
                     ToolExecutionResult.Success
-                }
-                "navigate_to_screen" -> {
-                    val screen = toolCall.parameters["screen"]?.toString()?.uppercase()
-                    val action = toolCall.parameters["action"]?.toString()?.uppercase()
-                    when {
-                        screen == "HOME" -> ToolExecutionResult.Success
-                        screen == "EVENTS" -> {
-                            handlers.onNavigateToEvents()
-                            ToolExecutionResult.Success
-                        }
-                        screen == "TRANSPORT" -> {
-                            handlers.onNavigateToTransport()
-                            ToolExecutionResult.Success
-                        }
-                        screen == "APPOINTMENTS" -> {
-                            handlers.onNavigateToAppointments()
-                            ToolExecutionResult.Success
-                        }
-                        screen == "PRESCRIPTIONS" -> {
-                            handlers.onNavigateToPrescriptions()
-                            ToolExecutionResult.Success
-                        }
-                        screen == "CONTACTS" -> {
-                            handlers.onNavigateToContacts()
-                            ToolExecutionResult.Success
-                        }
-                        screen == "SETTINGS" -> {
-                            handlers.onNavigateToSettings()
-                            ToolExecutionResult.Success
-                        }
-                        action == "CONFIRM_PENDING" -> ToolExecutionResult.Failure(
-                            "No pending action to confirm."
-                        )
-                        else -> ToolExecutionResult.Failure(
-                            "Unsupported navigation target."
-                        )
-                    }
                 }
                 else -> ToolExecutionResult.Failure(
                     "Unsupported tool: ${toolCall.toolName}"

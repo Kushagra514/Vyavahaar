@@ -71,7 +71,7 @@ SOS_RESP=$(curl -s -f -X POST "$BASE_URL/api/v1/assistant/process-command" \
     -H "Content-Type: application/json" \
     -d '{"transcript": "Bachao, emergency hai, 112 ko call lagao"}')
 INTENT=$(python3 -c "import json; print(json.loads('''$SOS_RESP''')['intent'])")
-if [ "$INTENT" != "send_sos_alert" ]; then
+if [ "$INTENT" != "sos_trigger" ]; then
     echo "FAILED (Unexpected intent: $INTENT)"
     exit 1
 fi

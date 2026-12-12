@@ -74,6 +74,11 @@ interface VyavahaarApiService {
         @Path("id") id: Int
     ): Response<TransportDto>
 
+    @GET("api/v1/transport/requests")
+    suspend fun getTransportRequests(
+        @Header("Authorization") token: String
+    ): Response<List<TransportDto>>
+
     // Doctor Appointments
     @GET("api/v1/appointments/")
     suspend fun getAppointments(@Header("Authorization") token: String): Response<List<AppointmentDto>>

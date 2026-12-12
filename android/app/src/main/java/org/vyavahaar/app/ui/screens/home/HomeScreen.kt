@@ -118,29 +118,37 @@ fun HomeScreen(
         if (!launched) onNavigateToTransport()
     }
 
-    val currentToolHandlers by rememberUpdatedState(
-        HomeToolHandlers(
-            onNavigateToEvents = onNavigateToEvents,
-            onLaunchCabRide = launchRideApp,
-            onNavigateToTransport = onNavigateToTransport,
-            onNavigateToAppointments = onNavigateToAppointments,
-            onNavigateToPrescriptions = onNavigateToPrescriptions,
-            onNavigateToContacts = onNavigateToContacts,
-            onNavigateToSettings = onNavigateToSettings,
-            onOpenSosConfirmation = {
-                sosCountdownPaused = false
-                viewModel.openSosConfirmation()
-            }
-        )
-    )
+    val currentOnNavigateToEvents by rememberUpdatedState(onNavigateToEvents)
+    val currentLaunchRideApp by rememberUpdatedState(launchRideApp)
+    val currentOnNavigateToTransport by rememberUpdatedState(onNavigateToTransport)
+    val currentOnNavigateToPrescriptions by rememberUpdatedState(onNavigateToPrescriptions)
+    val currentOnNavigateToContacts by rememberUpdatedState(onNavigateToContacts)
 
     // Execute allowlisted voice tools only from explicit one-shot ViewModel events
     LaunchedEffect(viewModel) {
         viewModel.executionEvents.collect { event ->
             when (event) {
                 is ToolExecutionEvent.ExecuteTool -> {
-                    when (val result = HomeToolRouter.execute(event.toolCall, currentToolHandlers)) {
+                    val handlers = HomeToolHandlers(
+                        onNavigateToEvents = currentOnNavigateToEvents,
+                        onExecuteEventsRsvp = {
+                            viewModel.executeEventsRsvp(event, currentOnNavigateToEvents)
+                        },
+                        onLaunchCabRide = currentLaunchRideApp,
+                        onNavigateToTransport = currentOnNavigateToTransport,
+                        onExecuteTransportStatus = {
+                            viewModel.executeTransportStatus(event, currentOnNavigateToTransport)
+                        },
+                        onNavigateToPrescriptions = currentOnNavigateToPrescriptions,
+                        onNavigateToContacts = currentOnNavigateToContacts,
+                        onOpenSosConfirmation = {
+                            sosCountdownPaused = false
+                            viewModel.openSosConfirmation()
+                        }
+                    )
+                    when (val result = HomeToolRouter.execute(event.toolCall, handlers)) {
                         is ToolExecutionResult.Success -> viewModel.onToolExecutionSucceeded(event)
+                        is ToolExecutionResult.PendingAsync -> Unit
                         is ToolExecutionResult.Failure -> viewModel.onToolExecutionFailed(event, result.reason)
                     }
                 }

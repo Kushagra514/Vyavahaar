@@ -23,6 +23,8 @@ import org.vyavahaar.app.data.remote.SosAlertRequestDto
 import org.vyavahaar.app.data.remote.SosAlertResponseDto
 import org.vyavahaar.app.data.remote.VoiceCommandResponseDto
 import org.vyavahaar.app.data.repository.AssistantRepository
+import org.vyavahaar.app.data.repository.EventsRepository
+import org.vyavahaar.app.data.repository.TransportRepository
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -81,6 +83,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val preferences = PreferencesDataStore(application)
     private val assistantRepo = AssistantRepository(ApiClient.apiService, preferences)
+    private val eventsRepo = EventsRepository(ApiClient.apiService, preferences)
+    private val transportRepo = TransportRepository(ApiClient.apiService, preferences)
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -327,6 +331,21 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private fun handleAssistantResponse(resp: VoiceCommandResponseDto) {
         val toolCall = resp.toolCall
         when {
+            toolCall != null && toolCall.toolName !in HomeToolRouter.ALLOWED_TOOL_NAMES -> {
+                stopSpeech()
+                val msg = "Kshama karein, yeh karya samarthit nahi hai."
+                _uiState.update {
+                    it.copy(
+                        voiceState = VoiceAssistantState.ERROR,
+                        activeToolCall = null,
+                        showConfirmationDialog = false,
+                        confirmationPrompt = "",
+                        assistantFeedback = msg,
+                        statusMessage = "Unsupported tool: ${toolCall.toolName}"
+                    )
+                }
+                speak(msg)
+            }
             toolCall != null && toolCall.requiresConfirmation -> {
                 _uiState.update {
                     it.copy(
@@ -411,27 +430,99 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun onToolExecutionSucceeded(event: ToolExecutionEvent.ExecuteTool) {
+    fun onToolExecutionSucceeded(
+        event: ToolExecutionEvent.ExecuteTool,
+        customFeedback: String? = null
+    ) {
         val status = if (event.wasConfirmed) {
             "Pushti safal"
         } else {
             "Anurodh poora hua (Request completed)"
         }
-        val shouldSpeakFeedback = event.toolCall.toolName != "send_sos_alert" && event.spokenFeedback.isNotBlank()
+        val finalFeedback = customFeedback ?: event.spokenFeedback
+        val shouldSpeakFeedback = event.toolCall.toolName != "sos_trigger" && finalFeedback.isNotBlank()
         val hasActiveSpeech = shouldSpeakFeedback ||
-            (event.toolCall.toolName == "send_sos_alert" && activeUtteranceId.get() != null)
+            (event.toolCall.toolName == "sos_trigger" && activeUtteranceId.get() != null)
         _uiState.update {
             it.copy(
                 voiceState = if (hasActiveSpeech) VoiceAssistantState.RESPONDING else VoiceAssistantState.IDLE,
                 activeToolCall = null,
                 showConfirmationDialog = false,
                 confirmationPrompt = "",
-                assistantFeedback = event.spokenFeedback,
+                assistantFeedback = finalFeedback,
                 statusMessage = if (hasActiveSpeech) status else "Taiyaar"
             )
         }
         if (shouldSpeakFeedback) {
-            speak(event.spokenFeedback)
+            speak(finalFeedback)
+        }
+    }
+
+    fun executeEventsRsvp(
+        event: ToolExecutionEvent.ExecuteTool,
+        onNavigateToEvents: () -> Unit
+    ) {
+        val rawCategory = event.toolCall.parameters["category"]?.toString()
+        val categoryFilter = if (rawCategory.isNullOrBlank() || rawCategory.equals("ALL", ignoreCase = true)) {
+            null
+        } else {
+            rawCategory
+        }
+        viewModelScope.launch {
+            val eventsResult = eventsRepo.getEvents(categoryFilter).let { initial ->
+                if (initial.isSuccess && initial.getOrNull().isNullOrEmpty() && categoryFilter != null) {
+                    eventsRepo.getEvents(null)
+                } else {
+                    initial
+                }
+            }
+            val targetEvent = eventsResult.getOrNull()?.let { list ->
+                list.firstOrNull { !it.isRegistered } ?: list.firstOrNull()
+            }
+            if (eventsResult.isFailure || targetEvent == null) {
+                val err = eventsResult.exceptionOrNull()?.localizedMessage ?: "No matching event found"
+                onToolExecutionFailed(event, err)
+                return@launch
+            }
+
+            val rsvpResult = eventsRepo.registerForEvent(targetEvent.id)
+            rsvpResult.onSuccess { reg ->
+                val feedback = if (reg.message.isNotBlank()) {
+                    "${targetEvent.title}: ${reg.message}"
+                } else {
+                    "${targetEvent.title} ke liye aapka RSVP safal ho gaya hai."
+                }
+                onNavigateToEvents()
+                onToolExecutionSucceeded(event, customFeedback = feedback)
+            }.onFailure { err ->
+                onToolExecutionFailed(event, err.localizedMessage ?: "Event RSVP failed")
+            }
+        }
+    }
+
+    fun executeTransportStatus(
+        event: ToolExecutionEvent.ExecuteTool,
+        onNavigateToTransport: () -> Unit
+    ) {
+        viewModelScope.launch {
+            val result = transportRepo.getTransportRequests()
+            result.onSuccess { requests ->
+                val latest = requests.firstOrNull { it.status != "CANCELLED" } ?: requests.firstOrNull()
+                val feedback = if (latest == null) {
+                    "Abhi aapki koi active transport booking nahi hai. Transport screen kholi ja rahi hai."
+                } else {
+                    val driverInfo = if (!latest.driverName.isNullOrBlank()) {
+                        " Driver: ${latest.driverName}."
+                    } else {
+                        ""
+                    }
+                    "Aapki ${latest.requestType} booking (${latest.destinationAddress}) ki sthiti ${latest.status} hai.$driverInfo"
+                }
+                onNavigateToTransport()
+                onToolExecutionSucceeded(event, customFeedback = feedback)
+            }.onFailure { err ->
+                onToolExecutionFailed(event, err.localizedMessage ?: "Could not fetch transport status")
+            }
         }
     }
 
