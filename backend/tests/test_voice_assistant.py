@@ -176,5 +176,65 @@ def test_voice_unrecognized_fallback(auth_header):
     assert resp.status_code == 200
     data = resp.json()
     assert data["intent"] == "unknown"
+    assert data["confidence"] < voice_assistant_service.MIN_CONFIDENCE_THRESHOLD
+    assert data["tool_call"] is None
     assert data["needs_clarification"] is True
+    assert data["spoken_feedback"] == (
+        "Main samajh nahi paaya. Aap satsang dekhne, cab book karne, "
+        "ya dawai khojne ke liye keh sakte hain."
+    )
     assert len(data["clarification_options"]) > 0
+
+
+@pytest.mark.parametrize("negated_transcript,forbidden_intent", [
+    ("Cab book mat karna", "request_ride"),
+    ("Event cancel karo", "search_events"),
+    ("Dawai mat dikhao", "search_medicine_information"),
+    ("Cab book mat karo", "request_ride"),
+])
+def test_voice_negation_priority_cases(auth_header, negated_transcript, forbidden_intent):
+    resp = client.post(
+        "/api/v1/assistant/process-command",
+        headers=auth_header,
+        json={"transcript": negated_transcript}
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["intent"] == "cancelled"
+    assert data["intent"] != forbidden_intent
+    assert data["confidence"] >= 0.9
+    assert data["tool_call"]["tool_name"] == "navigate_to_screen"
+    assert data["tool_call"]["requires_confirmation"] is False
+
+
+@pytest.mark.parametrize("ambiguous_transcript", [
+    "Doctor",
+    "Cab book karo ya satsang dikhao",
+    "Dawai ya cab chahiye",
+])
+def test_voice_ambiguous_commands_ask_clarification(auth_header, ambiguous_transcript):
+    resp = client.post(
+        "/api/v1/assistant/process-command",
+        headers=auth_header,
+        json={"transcript": ambiguous_transcript}
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["intent"] == "clarification_needed"
+    assert data["needs_clarification"] is True
+    assert data["tool_call"] is None
+    assert len(data["clarification_options"]) >= 2
+
+
+def test_voice_boundary_matching_prevents_false_positives(auth_header):
+    # "cabinet" contains "cab" as a substring, "recall" contains "call"
+    resp = client.post(
+        "/api/v1/assistant/process-command",
+        headers=auth_header,
+        json={"transcript": "Wooden cabinet recall notice"}
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["intent"] == "unknown"
+    assert data["tool_call"] is None
+    assert data["confidence"] < voice_assistant_service.MIN_CONFIDENCE_THRESHOLD
