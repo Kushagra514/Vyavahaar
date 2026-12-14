@@ -14,7 +14,8 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 
 data class VoiceInputCallbacks(
-    val onResult: (String) -> Unit,
+    val onPartialResult: (String) -> Unit = {},
+    val onResult: (String, String?) -> Unit,
     val onSilence: () -> Unit,
     val onPermissionDenied: () -> Unit,
     val onError: (String) -> Unit,
@@ -42,6 +43,7 @@ class VoiceInputController(
     private val appContext = context.applicationContext
     private var activeRecognizer: SpeechRecognizer? = null
     private var activeSessionId: Long = 0L
+    private var lastDetectedLanguage: String? = null
     private var isDisposed: Boolean = false
     private val downloadRequestedLanguages = mutableSetOf<String>()
 
@@ -53,6 +55,7 @@ class VoiceInputController(
 
         val primaryLanguage = resolvePrimaryLanguage(preferredLanguage)
         val sessionId = ++activeSessionId
+        lastDetectedLanguage = null
         releaseRecognizer()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -250,13 +253,25 @@ class VoiceInputController(
             override fun onRmsChanged(rmsdB: Float) = Unit
             override fun onBufferReceived(buffer: ByteArray?) = Unit
             override fun onEndOfSpeech() = Unit
-            override fun onPartialResults(partialResults: Bundle?) = Unit
+            override fun onPartialResults(partialResults: Bundle?) {
+                if (sessionId != activeSessionId || isDisposed) return
+                val partial = partialResults
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()
+                    ?.trim()
+                if (!partial.isNullOrBlank()) {
+                    callbacks.onPartialResult(partial)
+                }
+            }
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
 
             override fun onLanguageDetection(results: Bundle) {
                 if (sessionId != activeSessionId || isDisposed) return
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     val detected = results.getString(SpeechRecognizer.DETECTED_LANGUAGE)
+                    if (!detected.isNullOrBlank()) {
+                        lastDetectedLanguage = detected
+                    }
                     val confidence = results.getInt(
                         SpeechRecognizer.LANGUAGE_DETECTION_CONFIDENCE_LEVEL,
                         SpeechRecognizer.LANGUAGE_DETECTION_CONFIDENCE_LEVEL_UNKNOWN
@@ -274,12 +289,13 @@ class VoiceInputController(
 
             override fun onResults(results: Bundle?) {
                 if (sessionId != activeSessionId || isDisposed) return
+                val detectedLang = lastDetectedLanguage
                 releaseRecognizer()
                 val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 val spokenText = matches?.firstOrNull()
-                Log.d(TAG, "onResults (onDevice=$isOnDevice): matches=$matches")
+                Log.d(TAG, "onResults (onDevice=$isOnDevice, detectedLang=$detectedLang): matches=$matches")
                 if (!spokenText.isNullOrBlank()) {
-                    callbacks.onResult(spokenText)
+                    callbacks.onResult(spokenText, detectedLang)
                 } else {
                     callbacks.onSilence()
                 }

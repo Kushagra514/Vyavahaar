@@ -3,11 +3,16 @@ package org.vyavahaar.app.ui.screens.home
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -93,6 +98,31 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private var isTtsReady: Boolean = false
     private val utteranceSequence = AtomicLong(0L)
     private val activeUtteranceId = AtomicReference<String?>(null)
+    private var ttsWatchdogJob: Job? = null
+    private var activeConversationLang: String = "hi"
+
+    companion object {
+        private const val TTS_TAG = "VyavahaarTts"
+        private val HINGLISH_MARKERS = setOf(
+            "mujhe", "muje", "dikhao", "karo", "kardo", "karna", "lagao", "bachao", "madad",
+            "sahayata", "dawai", "dawa", "parchi", "aaj", "kahan", "kaha", "batao", "nahi",
+            "nahin", "haan", "mat", "chalo", "jao", "mera", "meri", "mere", "aap", "kya",
+            "hai", "hain", "ke", "liye", "ko", "mein", "bada", "chhota", "bhasha", "beta",
+            "bete", "beti", "mandir", "bazaar", "gaadi", "aspataal", "karyakram", "jaankari",
+            "jankaari", "radd", "theek", "thik", "kripya", "aapka", "aapki", "aapke", "karya",
+            "pushti", "samasya", "punah", "prayas", "kshama", "aawaz", "sunai"
+        )
+        private val ENGLISH_MARKERS = setOf(
+            "show", "me", "today", "todays", "events", "event", "find", "book", "the",
+            "please", "call", "my", "help", "emergency", "police", "search", "medicine",
+            "prescription", "scan", "doctor", "appointment", "settings", "language", "text",
+            "size", "font", "dark", "light", "mode", "theme", "dont", "cancel", "yes", "no",
+            "confirm", "community", "nearby", "open", "hospital", "temple", "market",
+            "daughter", "son", "friend", "showing", "opening", "starting", "okay", "sorry",
+            "confirmed", "proceeding", "network", "unable", "could", "heard", "again", "your",
+            "for", "you", "with", "has", "been", "cancelled", "ready"
+        )
+    }
 
     init {
         initTts()
@@ -104,6 +134,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             preferences.preferredLanguage.collect { lang ->
                 _uiState.update { it.copy(preferredLanguage = lang) }
+                if (_uiState.value.voiceState == VoiceAssistantState.IDLE) {
+                    activeConversationLang = if (lang.lowercase(Locale.ROOT).startsWith("en")) "en" else "hi"
+                }
             }
         }
         viewModelScope.launch {
@@ -117,39 +150,49 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         tts = TextToSpeech(getApplication()) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 isTtsReady = true
-                // Tiered Fallback: hi-IN -> en-IN -> en-US/ENGLISH
-                val hiResult = tts?.setLanguage(Locale("hi", "IN"))
-                if (hiResult == TextToSpeech.LANG_MISSING_DATA || hiResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    val enInResult = tts?.setLanguage(Locale("en", "IN"))
-                    if (enInResult == TextToSpeech.LANG_MISSING_DATA || enInResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        tts?.language = Locale.ENGLISH
-                    }
-                }
+                applyTtsLanguage(activeConversationLang)
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
                         if (utteranceId == null || utteranceId != activeUtteranceId.get()) return
-                        _uiState.update { it.copy(isSpeaking = true) }
+                        Log.d(TTS_TAG, "onStart: $utteranceId")
+                        viewModelScope.launch(Dispatchers.Main.immediate) {
+                            if (utteranceId == activeUtteranceId.get()) {
+                                _uiState.update { it.copy(isSpeaking = true) }
+                            }
+                        }
                     }
 
                     override fun onDone(utteranceId: String?) {
                         if (utteranceId == null || !activeUtteranceId.compareAndSet(utteranceId, null)) return
-                        finishSpeech(errorOccurred = false)
+                        Log.d(TTS_TAG, "onDone: $utteranceId")
+                        viewModelScope.launch(Dispatchers.Main.immediate) {
+                            finishSpeech(errorOccurred = false)
+                        }
                     }
 
                     override fun onError(utteranceId: String?, errorCode: Int) {
                         if (utteranceId == null || !activeUtteranceId.compareAndSet(utteranceId, null)) return
-                        finishSpeech(errorOccurred = true)
+                        Log.w(TTS_TAG, "onError: $utteranceId code=$errorCode")
+                        viewModelScope.launch(Dispatchers.Main.immediate) {
+                            finishSpeech(errorOccurred = true)
+                        }
                     }
 
                     @Deprecated("Deprecated in Java")
                     override fun onError(utteranceId: String?) {
                         if (utteranceId == null || !activeUtteranceId.compareAndSet(utteranceId, null)) return
-                        finishSpeech(errorOccurred = true)
+                        Log.w(TTS_TAG, "onError(legacy): $utteranceId")
+                        viewModelScope.launch(Dispatchers.Main.immediate) {
+                            finishSpeech(errorOccurred = true)
+                        }
                     }
 
                     override fun onStop(utteranceId: String?, interrupted: Boolean) {
                         if (utteranceId == null || !activeUtteranceId.compareAndSet(utteranceId, null)) return
-                        finishSpeech(errorOccurred = false)
+                        Log.d(TTS_TAG, "onStop: $utteranceId interrupted=$interrupted")
+                        viewModelScope.launch(Dispatchers.Main.immediate) {
+                            finishSpeech(errorOccurred = false)
+                        }
                     }
                 })
             } else {
@@ -160,28 +203,86 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun applyTtsLanguage(langCode: String) {
+        val engine = tts ?: return
+        if (langCode.lowercase(Locale.ROOT).startsWith("en")) {
+            val enInResult = engine.setLanguage(Locale("en", "IN"))
+            if (enInResult == TextToSpeech.LANG_MISSING_DATA || enInResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                engine.language = Locale.ENGLISH
+            }
+        } else {
+            val hiResult = engine.setLanguage(Locale("hi", "IN"))
+            if (hiResult == TextToSpeech.LANG_MISSING_DATA || hiResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                val enInResult = engine.setLanguage(Locale("en", "IN"))
+                if (enInResult == TextToSpeech.LANG_MISSING_DATA || enInResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    engine.language = Locale.ENGLISH
+                }
+            }
+        }
+    }
+
+    private fun detectLanguageCode(text: String, hintLang: String? = null): String {
+        if (text.any { it in '\u0900'..'\u097F' }) return "hi"
+        val tokens = text.lowercase(Locale.ROOT)
+            .replace(Regex("[^a-z0-9\\s]"), " ")
+            .split(Regex("\\s+"))
+            .filter { it.isNotBlank() }
+            .toSet()
+
+        val hinglishHits = tokens.count { it in HINGLISH_MARKERS }
+        val englishHits = tokens.count { it in ENGLISH_MARKERS }
+
+        return when {
+            hinglishHits > 0 && hinglishHits >= englishHits -> "hi"
+            englishHits > hinglishHits -> "en"
+            !hintLang.isNullOrBlank() && hintLang.lowercase(Locale.ROOT).startsWith("en") -> "en"
+            !hintLang.isNullOrBlank() && hintLang.lowercase(Locale.ROOT).startsWith("hi") -> "hi"
+            else -> activeConversationLang
+        }
+    }
+
     private fun stopSpeech() {
+        ttsWatchdogJob?.cancel()
+        ttsWatchdogJob = null
         activeUtteranceId.set(null)
         tts?.stop()
         _uiState.update { it.copy(isSpeaking = false) }
     }
 
     private fun finishSpeech(errorOccurred: Boolean) {
+        ttsWatchdogJob?.cancel()
+        ttsWatchdogJob = null
         _uiState.update { current ->
             val returnToIdle = current.voiceState == VoiceAssistantState.RESPONDING
             current.copy(
                 isSpeaking = false,
                 voiceState = if (returnToIdle) VoiceAssistantState.IDLE else current.voiceState,
                 statusMessage = when {
-                    errorOccurred && returnToIdle -> "Aawaz bolne mein samasya"
-                    returnToIdle -> "Taiyaar"
+                    errorOccurred && returnToIdle -> if (activeConversationLang == "en") "Speech playback issue" else "Aawaz bolne mein samasya"
+                    returnToIdle -> if (activeConversationLang == "en") "Ready" else "Taiyaar"
                     else -> current.statusMessage
                 }
             )
         }
     }
 
-    fun speak(text: String) {
+    /**
+     * Synchronizes UI speaking state with the actual TTS engine (e.g. when returning to HomeScreen).
+     */
+    fun syncSpeechState() {
+        val engineSpeaking = try {
+            tts?.isSpeaking == true
+        } catch (_: Exception) {
+            false
+        }
+        val current = _uiState.value
+        if (!engineSpeaking && (current.isSpeaking || current.voiceState == VoiceAssistantState.RESPONDING)) {
+            activeUtteranceId.set(null)
+            finishSpeech(errorOccurred = false)
+        }
+    }
+
+    fun speak(text: String, languageCode: String? = null) {
         if (text.isBlank()) {
             stopSpeech()
             finishSpeech(errorOccurred = false)
@@ -195,12 +296,56 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
+        val resolvedLang = languageCode ?: detectLanguageCode(text)
+        applyTtsLanguage(resolvedLang)
+
+        ttsWatchdogJob?.cancel()
         val utteranceId = "VyavahaarTts-${utteranceSequence.incrementAndGet()}"
         activeUtteranceId.set(utteranceId)
-        val result = engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        val params = Bundle().apply {
+            putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId)
+        }
+        val result = engine.speak(text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
         if (result != TextToSpeech.SUCCESS) {
             if (activeUtteranceId.compareAndSet(utteranceId, null)) {
                 finishSpeech(errorOccurred = true)
+            }
+            return
+        }
+
+        // Watchdog guarantees UI exits Speaking/RESPONDING even if an OEM TTS engine drops onDone
+        ttsWatchdogJob = viewModelScope.launch {
+            val maxDurationMs = maxOf(5_000L, text.length * 140L)
+            var elapsedMs = 0L
+            var observedSpeaking = false
+            delay(450L)
+            elapsedMs += 450L
+
+            while (activeUtteranceId.get() == utteranceId && elapsedMs < maxDurationMs) {
+                val speakingNow = try {
+                    tts?.isSpeaking == true
+                } catch (_: Exception) {
+                    false
+                }
+                if (speakingNow) {
+                    observedSpeaking = true
+                    if (!_uiState.value.isSpeaking) {
+                        _uiState.update { it.copy(isSpeaking = true) }
+                    }
+                } else if (observedSpeaking || elapsedMs >= 1_800L) {
+                    if (activeUtteranceId.compareAndSet(utteranceId, null)) {
+                        Log.d(TTS_TAG, "Watchdog completed utterance=$utteranceId (observedSpeaking=$observedSpeaking)")
+                        finishSpeech(errorOccurred = false)
+                    }
+                    return@launch
+                }
+                delay(250L)
+                elapsedMs += 250L
+            }
+
+            if (activeUtteranceId.compareAndSet(utteranceId, null)) {
+                Log.w(TTS_TAG, "Watchdog timed out utterance=$utteranceId; resetting state to IDLE")
+                finishSpeech(errorOccurred = false)
             }
         }
     }
@@ -213,13 +358,25 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 voiceState = VoiceAssistantState.LISTENING,
                 recognizedTranscript = "",
-                assistantFeedback = "Suniye, main sun raha hoon... (Listening...)",
+                assistantFeedback = "",
                 statusMessage = "Listening..."
             )
         }
     }
 
-    fun stopListeningAndProcess(spokenText: String) {
+    fun onPartialTranscript(partialText: String) {
+        val trimmed = partialText.trim()
+        if (trimmed.isBlank()) return
+        _uiState.update { current ->
+            if (current.voiceState == VoiceAssistantState.LISTENING) {
+                current.copy(recognizedTranscript = trimmed)
+            } else {
+                current
+            }
+        }
+    }
+
+    fun stopListeningAndProcess(spokenText: String, detectedLanguage: String? = null) {
         // Stop any active TTS
         stopSpeech()
 
@@ -230,6 +387,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
+        activeConversationLang = detectLanguageCode(trimmed, detectedLanguage)
         val lower = trimmed.lowercase(Locale.ROOT)
 
         // If awaiting confirmation, process negation / affirmative responses directly
@@ -251,12 +409,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 voiceState = VoiceAssistantState.INTERPRETING,
                 recognizedTranscript = trimmed,
-                statusMessage = "Anurodh samajh rahe hain... (Interpreting request...)"
+                statusMessage = if (activeConversationLang == "en") "Understanding your request..." else "Anurodh samajh rahe hain..."
             )
         }
 
         viewModelScope.launch {
-            val result = assistantRepo.processVoiceCommand(trimmed)
+            val result = assistantRepo.processVoiceCommand(trimmed, activeConversationLang)
             result.onSuccess { response ->
                 handleAssistantResponse(response)
             }.onFailure { error ->
@@ -272,9 +430,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                             statusMessage = "Login required"
                         )
                     }
-                    speak("Please log in first to use voice commands.")
+                    speak("Please log in first to use voice commands.", "en")
                 } else {
-                    val fallbackMsg = "Kshama karein, network error aayi. Kripya punah prayas karein."
+                    val fallbackMsg = if (activeConversationLang == "en") {
+                        "Unable to reach the server right now. Please check your connection and try again."
+                    } else {
+                        "Network se sampark nahi ho saka. Kripya internet jaanchein aur punah prayas karein."
+                    }
                     _uiState.update {
                         it.copy(
                             voiceState = VoiceAssistantState.ERROR,
@@ -282,10 +444,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                             showConfirmationDialog = false,
                             confirmationPrompt = "",
                             assistantFeedback = fallbackMsg,
-                            statusMessage = "Sampark nahi ho saka"
+                            statusMessage = "Network error"
                         )
                     }
-                    speak(fallbackMsg)
+                    speak(fallbackMsg, activeConversationLang)
                 }
             }
         }
@@ -402,10 +564,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 statusMessage = "Karya shuru kiya ja raha hai... (Executing...)"
             )
         }
+        val confirmedFeedback = if (activeConversationLang == "en") {
+            "Done, proceeding with your request."
+        } else {
+            "Karya safaltapoorvak aage badha diya gaya hai."
+        }
         _executionEvents.trySend(
             ToolExecutionEvent.ExecuteTool(
                 toolCall = pendingTool,
-                spokenFeedback = "Karya safaltapoorvak aage badha diya gaya hai.",
+                spokenFeedback = confirmedFeedback,
                 wasConfirmed = true
             )
         )
@@ -413,9 +580,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onToolExecutionSucceeded(event: ToolExecutionEvent.ExecuteTool) {
         val status = if (event.wasConfirmed) {
-            "Pushti safal"
+            if (activeConversationLang == "en") "Confirmed" else "Pushti safal"
         } else {
-            "Anurodh poora hua (Request completed)"
+            if (activeConversationLang == "en") "Completed" else "Anurodh poora hua"
         }
         val shouldSpeakFeedback = event.toolCall.toolName != "send_sos_alert" && event.spokenFeedback.isNotBlank()
         val hasActiveSpeech = shouldSpeakFeedback ||
@@ -437,7 +604,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onToolExecutionFailed(event: ToolExecutionEvent.ExecuteTool, reason: String) {
         stopSpeech()
-        val fallbackMsg = "Kshama karein, yeh karya poora nahi ho saka. Kripya punah prayas karein."
+        val fallbackMsg = if (activeConversationLang == "en") {
+            "Sorry, I could not complete that action. Please try again."
+        } else {
+            "Kshama karein, yeh karya poora nahi ho saka. Kripya punah prayas karein."
+        }
         _uiState.update {
             it.copy(
                 voiceState = VoiceAssistantState.ERROR,
@@ -448,12 +619,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 statusMessage = "Karya asafal: $reason"
             )
         }
-        speak(fallbackMsg)
+        speak(fallbackMsg, activeConversationLang)
     }
 
     fun cancelConsequentialAction() {
         stopSpeech()
-        val feedback = "Theek hai, karya radd kar diya gaya hai."
+        val feedback = if (activeConversationLang == "en") {
+            "Okay, I have cancelled that request."
+        } else {
+            "Theek hai, karya radd kar diya gaya hai."
+        }
         _uiState.update {
             it.copy(
                 voiceState = VoiceAssistantState.IDLE,
@@ -461,15 +636,19 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 activeToolCall = null,
                 confirmationPrompt = "",
                 assistantFeedback = feedback,
-                statusMessage = "Radd kiya gaya"
+                statusMessage = if (activeConversationLang == "en") "Cancelled" else "Radd kiya gaya"
             )
         }
-        speak(feedback)
+        speak(feedback, activeConversationLang)
     }
 
     fun onPermissionDenied() {
         stopSpeech()
-        val msg = "Aawaz suvidha ke liye microphone ki anumati avashyak hai."
+        val msg = if (activeConversationLang == "en") {
+            "Microphone permission is required to use voice commands."
+        } else {
+            "Aawaz suvidha ke liye microphone ki anumati avashyak hai."
+        }
         _uiState.update {
             it.copy(
                 voiceState = VoiceAssistantState.ERROR,
@@ -484,7 +663,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onSpeechSilence() {
         stopSpeech()
-        val msg = "Aapki aawaz nahi sunai di. Kripya punah prayas karein"
+        val msg = if (activeConversationLang == "en") {
+            "I didn't hear anything. Please tap the microphone and try again."
+        } else {
+            "Aapki aawaz nahi sunai di. Kripya punah prayas karein."
+        }
         _uiState.update {
             it.copy(
                 voiceState = VoiceAssistantState.IDLE,
@@ -492,10 +675,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 showConfirmationDialog = false,
                 confirmationPrompt = "",
                 assistantFeedback = msg,
-                statusMessage = "Taiyaar"
+                statusMessage = if (activeConversationLang == "en") "Ready" else "Taiyaar"
             )
         }
-        speak(msg)
+        speak(msg, activeConversationLang)
     }
 
     fun onSpeechCancelled() {

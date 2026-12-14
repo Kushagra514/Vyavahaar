@@ -1,5 +1,6 @@
 package org.vyavahaar.app.ui.screens.auth
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -36,27 +37,25 @@ fun LoginScreen(
     var devHint by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
-        topBar = { VyavahaarTopBar(title = "व्यवहार प्रवेश") },
+        topBar = { VyavahaarTopBar(title = stringResource(R.string.login_title)) },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(24.dp),
+                .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // Hero block: app name + one-line purpose
             Text(
-                text = "व्यवहार",
+                text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Bold
+                color = MaterialTheme.colorScheme.onBackground
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "आपके मोबाइल नंबर से सुरक्षित और सरल प्रवेश।",
+                text = stringResource(R.string.login_subtitle),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -64,59 +63,82 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // ONE input: phone number (label above the field, not in placeholder)
-            OutlinedTextField(
-                value = phoneNumber,
-                onValueChange = { phoneNumber = it },
-                label = { Text(stringResource(R.string.phone_label), style = MaterialTheme.typography.bodyLarge) },
-                prefix = { Text("+91 ", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                singleLine = true,
-                textStyle = MaterialTheme.typography.titleLarge,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            )
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    OutlinedTextField(
+                        value = phoneNumber,
+                        onValueChange = { phoneNumber = it },
+                        label = { Text(stringResource(R.string.phone_label), style = MaterialTheme.typography.bodyLarge) },
+                        prefix = {
+                            Text(
+                                "+91 ",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.titleLarge,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                    )
 
-            if (errorMessage != null) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = errorMessage!!,
-                    color = SosCrimson,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // ONE full-width primary CTA (min 56dp, TerracottaPrimary via VyavahaarButton)
-            VyavahaarButton(
-                text = if (isLoading) "भेज रहे हैं..." else stringResource(R.string.send_otp),
-                enabled = phoneNumber.length >= 10 && !isLoading,
-                onClick = {
-                    isLoading = true
-                    errorMessage = null
-                    coroutineScope.launch {
-                        val fullPhone = "+91" + phoneNumber.trim()
-                        val result = authRepo.requestOtp(fullPhone)
-                        isLoading = false
-                        result.onSuccess { resp ->
-                            devHint = if (resp.devOtp != null) "Sandbox OTP: ${resp.devOtp}" else null
-                            onOtpSent(fullPhone)
-                        }.onFailure { err ->
-                            errorMessage = err.message ?: "Failed to send OTP"
+                    if (errorMessage != null) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = errorMessage!!,
+                                color = EmergencyTerracotta,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(12.dp)
+                            )
                         }
                     }
-                }
-            )
 
-            if (devHint != null) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = devHint!!,
-                    color = ForestGreen,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold
-                )
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    VyavahaarButton(
+                        text = if (isLoading) stringResource(R.string.login_sending) else stringResource(R.string.send_otp),
+                        enabled = phoneNumber.length >= 10 && !isLoading,
+                        onClick = {
+                            isLoading = true
+                            errorMessage = null
+                            coroutineScope.launch {
+                                val fullPhone = "+91" + phoneNumber.trim()
+                                val result = authRepo.requestOtp(fullPhone)
+                                isLoading = false
+                                result.onSuccess { resp ->
+                                    devHint = if (resp.devOtp != null) "Sandbox OTP: ${resp.devOtp}" else null
+                                    onOtpSent(fullPhone)
+                                }.onFailure { err ->
+                                    errorMessage = err.message ?: "Failed to send OTP"
+                                }
+                            }
+                        }
+                    )
+
+                    if (devHint != null) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = devHint!!,
+                            color = EarthySage,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
             }
         }
     }

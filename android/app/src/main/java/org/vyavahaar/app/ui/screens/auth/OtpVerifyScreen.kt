@@ -1,5 +1,6 @@
 package org.vyavahaar.app.ui.screens.auth
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -38,26 +39,25 @@ fun OtpVerifyScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
-        topBar = { VyavahaarTopBar(title = "OTP सत्यापन", onBackClick = onBack) },
+        topBar = { VyavahaarTopBar(title = stringResource(R.string.otp_title), onBackClick = onBack) },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(24.dp),
+                .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = "OTP दर्ज करें",
+                text = stringResource(R.string.otp_title),
                 style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "हमने $phoneNumber पर 6 अंकों का कोड भेजा है।",
+                text = stringResource(R.string.otp_subtitle, phoneNumber),
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -65,50 +65,67 @@ fun OtpVerifyScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // One clean OTP field (>= 48dp, center-aligned large text)
-            OutlinedTextField(
-                value = otpCode,
-                onValueChange = { if (it.length <= 6) otpCode = it },
-                label = { Text("6-अंकों का कोड", style = MaterialTheme.typography.bodyLarge) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                textStyle = MaterialTheme.typography.headlineMedium.copy(
-                    textAlign = TextAlign.Center,
-                    letterSpacing = 8.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            )
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    OutlinedTextField(
+                        value = otpCode,
+                        onValueChange = { if (it.length <= 6) otpCode = it },
+                        label = { Text(stringResource(R.string.otp_label), style = MaterialTheme.typography.bodyLarge) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.headlineMedium.copy(
+                            textAlign = TextAlign.Center,
+                            letterSpacing = 8.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                    )
 
-            if (errorMessage != null) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = errorMessage!!,
-                    color = SosCrimson,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            VyavahaarButton(
-                text = if (isLoading) "जांच रहे हैं..." else stringResource(R.string.verify_otp),
-                enabled = otpCode.length >= 4 && !isLoading,
-                onClick = {
-                    isLoading = true
-                    errorMessage = null
-                    coroutineScope.launch {
-                        val result = authRepo.verifyOtp(phoneNumber, otpCode)
-                        isLoading = false
-                        result.onSuccess { tokenDto ->
-                            onVerificationSuccess(tokenDto.isOnboarded)
-                        }.onFailure { err ->
-                            errorMessage = err.message ?: "Invalid OTP code"
+                    if (errorMessage != null) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = errorMessage!!,
+                                color = EmergencyTerracotta,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(12.dp)
+                            )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    VyavahaarButton(
+                        text = if (isLoading) stringResource(R.string.otp_verifying) else stringResource(R.string.verify_otp),
+                        enabled = otpCode.length >= 4 && !isLoading,
+                        onClick = {
+                            isLoading = true
+                            errorMessage = null
+                            coroutineScope.launch {
+                                val result = authRepo.verifyOtp(phoneNumber, otpCode)
+                                isLoading = false
+                                result.onSuccess { tokenDto ->
+                                    onVerificationSuccess(tokenDto.isOnboarded)
+                                }.onFailure { err ->
+                                    errorMessage = err.message ?: "Invalid OTP code"
+                                }
+                            }
+                        }
+                    )
                 }
-            )
+            }
         }
     }
 }

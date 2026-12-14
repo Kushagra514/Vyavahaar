@@ -11,10 +11,15 @@ class AssistantRepository(
     private val api: VyavahaarApiService,
     private val preferences: PreferencesDataStore
 ) {
-    suspend fun processVoiceCommand(transcript: String): Result<VoiceCommandResponseDto> {
+    suspend fun processVoiceCommand(
+        transcript: String,
+        detectedLanguageOverride: String? = null
+    ): Result<VoiceCommandResponseDto> {
         return try {
             val token = preferences.authToken.firstOrNull() ?: ""
-            val lang = preferences.preferredLanguage.firstOrNull() ?: "hi"
+            val lang = detectedLanguageOverride?.takeIf { it.isNotBlank() }
+                ?: preferences.preferredLanguage.firstOrNull()
+                ?: "hi"
             if (token.isBlank()) {
                 return Result.failure(
                     Exception("NOT_AUTHENTICATED: Please log in to use voice commands. Phone: +91 9876543210, OTP: 123456")

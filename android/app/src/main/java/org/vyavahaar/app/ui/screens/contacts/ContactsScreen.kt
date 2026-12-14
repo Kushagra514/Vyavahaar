@@ -2,29 +2,28 @@ package org.vyavahaar.app.ui.screens.contacts
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.vyavahaar.app.R
 import org.vyavahaar.app.data.local.PreferencesDataStore
 import org.vyavahaar.app.data.remote.ApiClient
 import org.vyavahaar.app.data.remote.ContactDto
@@ -51,30 +50,38 @@ fun ContactsScreen(
     }
 
     Scaffold(
-        topBar = { VyavahaarTopBar(title = "अपने लोग (संपर्क)", onBackClick = onBack) },
+        topBar = { VyavahaarTopBar(title = stringResource(R.string.contacts_title), onBackClick = onBack) },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 28.dp)
         ) {
-            item {
-                Text(
-                    text = "विश्वसनीय संपर्क (विश्वसनीय संपर्क)",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-            }
-            items(contacts) { c ->
-                    Card(
+            if (contacts.isEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(200.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.contacts_empty),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                items(contacts) { c ->
+                    Surface(
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -85,15 +92,15 @@ fun ContactsScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(52.dp)
+                                    .size(50.dp)
                                     .clip(CircleShape)
                                     .background(TerracottaPrimary),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = c.name.take(1),
+                                    text = c.name.take(1).uppercase(),
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = Color.White,
+                                    color = WarmWhite,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -105,12 +112,16 @@ fun ContactsScreen(
                                     Text(
                                         text = c.name,
                                         style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     if (c.isFavorite) {
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Icon(Icons.Default.Star, contentDescription = "Favorite", tint = MicOrangeYellow, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Icon(
+                                            imageVector = Icons.Default.Star,
+                                            contentDescription = "Favorite",
+                                            tint = TerracottaPrimary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
                                     }
                                 }
                                 Text(
@@ -120,7 +131,6 @@ fun ContactsScreen(
                                 )
                             }
 
-                            // Voice Call Button
                             IconButton(
                                 onClick = {
                                     val intent = Intent(Intent.ACTION_DIAL).apply {
@@ -130,45 +140,78 @@ fun ContactsScreen(
                                 },
                                 modifier = Modifier.size(48.dp)
                             ) {
-                                Icon(Icons.Default.Call, contentDescription = "Call ${c.name}", tint = ForestGreen, modifier = Modifier.size(30.dp))
+                                Icon(
+                                    imageVector = Icons.Outlined.Call,
+                                    contentDescription = "${stringResource(R.string.contacts_call)} ${c.name}",
+                                    tint = EarthySage,
+                                    modifier = Modifier.size(26.dp)
+                                )
                             }
 
-                            // Video Call Button
                             IconButton(
-                                onClick = {
-                                    activeCallingName = c.name
-                                },
+                                onClick = { activeCallingName = c.name },
                                 modifier = Modifier.size(48.dp)
                             ) {
-                                Icon(Icons.Default.Videocam, contentDescription = "Video Call ${c.name}", tint = CalmBlue, modifier = Modifier.size(32.dp))
+                                Icon(
+                                    imageVector = Icons.Outlined.Videocam,
+                                    contentDescription = "${stringResource(R.string.contacts_video_call)} ${c.name}",
+                                    tint = TerracottaPrimary,
+                                    modifier = Modifier.size(26.dp)
+                                )
                             }
                         }
                     }
                 }
             }
+        }
 
         // In-App Video Call Simulation Dialog
         if (activeCallingName != null) {
             AlertDialog(
                 onDismissRequest = { activeCallingName = null },
-                title = { Text("वीडियो कॉल लगाई जा रही है", fontWeight = FontWeight.Bold) },
+                containerColor = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(18.dp),
+                title = {
+                    Text(
+                        text = stringResource(R.string.contacts_video_calling),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                },
                 text = {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.Videocam, contentDescription = null, tint = CalmBlue, modifier = Modifier.size(64.dp))
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Videocam,
+                            contentDescription = null,
+                            tint = TerracottaPrimary,
+                            modifier = Modifier.size(56.dp)
+                        )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "$activeCallingName से वीडियो कॉल कनेक्ट हो रही है...",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium
+                            text = "$activeCallingName",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 },
                 confirmButton = {
                     Button(
                         onClick = { activeCallingName = null },
-                        colors = ButtonDefaults.buttonColors(containerColor = SosCrimson)
+                        shape = RoundedCornerShape(12.dp),
+                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = EmergencyTerracotta,
+                            contentColor = WarmWhite
+                        ),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text("कॉल काटें (समाप्त)")
+                        Text(
+                            text = stringResource(R.string.contacts_end_call),
+                            style = MaterialTheme.typography.labelLarge
+                        )
                     }
                 }
             )

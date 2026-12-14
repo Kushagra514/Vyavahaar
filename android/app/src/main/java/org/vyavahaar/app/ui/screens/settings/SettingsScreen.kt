@@ -1,7 +1,7 @@
 package org.vyavahaar.app.ui.screens.settings
 
 import android.content.res.Configuration
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,20 +10,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import java.util.Locale
+import org.vyavahaar.app.R
 import org.vyavahaar.app.data.local.PreferencesDataStore
 import org.vyavahaar.app.data.remote.ApiClient
 import org.vyavahaar.app.data.repository.AuthRepository
 import org.vyavahaar.app.theme.*
-import org.vyavahaar.app.ui.components.VyavahaarButton
 import org.vyavahaar.app.ui.components.VyavahaarTopBar
+import java.util.Locale
 
 @Composable
 fun SettingsScreen(
@@ -36,7 +35,7 @@ fun SettingsScreen(
     val authRepo = remember { AuthRepository(ApiClient.apiService, preferences) }
 
     val currentLang by preferences.preferredLanguage.collectAsState(initial = "hi")
-    val currentScale by preferences.fontScale.collectAsState(initial = 1.2f)
+    val currentScale by preferences.fontScale.collectAsState(initial = 1.1f)
     val currentSpeed by preferences.voiceSpeed.collectAsState(initial = 0.9f)
     val currentTheme by preferences.themeMode.collectAsState(initial = "light")
 
@@ -52,8 +51,8 @@ fun SettingsScreen(
         selectedTheme = currentTheme
     }
 
-        Scaffold(
-        topBar = { VyavahaarTopBar(title = "सेटिंग्स और पहुँच", onBackClick = onBack) },
+    Scaffold(
+        topBar = { VyavahaarTopBar(title = stringResource(R.string.settings_title), onBackClick = onBack) },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
@@ -64,23 +63,27 @@ fun SettingsScreen(
                 .padding(20.dp)
         ) {
             Text(
-                text = "सुगमता और सुविधा (पहुँच)",
+                text = stringResource(R.string.settings_accessibility),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Spacer(modifier = Modifier.height(16.dp))
 
             // Language Selector Card
-            Card(
+            Surface(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("भाषा चुनें (Select Language)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text(
+                        text = stringResource(R.string.settings_language),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         FilterChip(
                             selected = selectedLang == "hi",
                             onClick = {
@@ -90,7 +93,8 @@ fun SettingsScreen(
                                     updateAppLocale(context, selectedLang)
                                 }
                             },
-                            label = { Text("हिंदी (Hindi)") }
+                            label = { Text("हिंदी (Hindi)", style = MaterialTheme.typography.labelLarge) },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                         FilterChip(
                             selected = selectedLang == "en",
@@ -101,7 +105,8 @@ fun SettingsScreen(
                                     updateAppLocale(context, selectedLang)
                                 }
                             },
-                            label = { Text("English") }
+                            label = { Text("English", style = MaterialTheme.typography.labelLarge) },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }
@@ -110,26 +115,33 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Font Scale Slider Card
-            Card(
+            Surface(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("अक्षरों का आकार (टेक्स्ट साइज़)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text(
+                        text = stringResource(R.string.settings_text_size),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                     Slider(
                         value = fontScale,
                         onValueChange = {
                             fontScale = it
-                            coroutineScope.launch { preferences.saveAccessibilitySettings(selectedLang, fontScale, voiceSpeed, selectedTheme) }
+                            coroutineScope.launch {
+                                preferences.saveAccessibilitySettings(selectedLang, fontScale, voiceSpeed, selectedTheme)
+                            }
                         },
-                        valueRange = 1.0f..1.6f,
+                        valueRange = 1.0f..1.5f,
                         steps = 2
                     )
                     Text(
-                        text = "नमूना: यह आकार कैसा लग रहा है?",
-                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = (18 * fontScale).sp),
+                        text = stringResource(R.string.settings_text_size_preview),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = (17 * fontScale).sp),
                         color = TerracottaPrimary
                     )
                 }
@@ -137,31 +149,42 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Theme Mode Card (Light, Dark, System)
-            Card(
+            // Theme Mode Card
+            Surface(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("थीम (लाइट / डार्क मोड)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text(
+                        text = stringResource(R.string.settings_theme),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         FilterChip(
                             selected = selectedTheme == "light",
                             onClick = {
                                 selectedTheme = "light"
-                                coroutineScope.launch { preferences.saveAccessibilitySettings(selectedLang, fontScale, voiceSpeed, selectedTheme) }
+                                coroutineScope.launch {
+                                    preferences.saveAccessibilitySettings(selectedLang, fontScale, voiceSpeed, selectedTheme)
+                                }
                             },
-                            label = { Text("Light (Din)") }
+                            label = { Text(stringResource(R.string.settings_theme_light), style = MaterialTheme.typography.labelLarge) },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                         FilterChip(
                             selected = selectedTheme == "dark",
                             onClick = {
                                 selectedTheme = "dark"
-                                coroutineScope.launch { preferences.saveAccessibilitySettings(selectedLang, fontScale, voiceSpeed, selectedTheme) }
+                                coroutineScope.launch {
+                                    preferences.saveAccessibilitySettings(selectedLang, fontScale, voiceSpeed, selectedTheme)
+                                }
                             },
-                            label = { Text("Dark (Raat)") }
+                            label = { Text(stringResource(R.string.settings_theme_dark), style = MaterialTheme.typography.labelLarge) },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }
@@ -170,25 +193,35 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(28.dp))
 
             // Logout Button
-            Button(
+            OutlinedButton(
                 onClick = {
                     coroutineScope.launch {
                         authRepo.logout()
                         onLogout()
                     }
                 },
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SosCrimson),
-                modifier = Modifier.fillMaxWidth().height(52.dp)
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, MutedTerracotta),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = EmergencyTerracotta
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 54.dp)
             ) {
                 Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("लॉगआउट करें (साइन आउट)", fontWeight = FontWeight.Bold)
+                Text(
+                    text = stringResource(R.string.settings_logout),
+                    style = MaterialTheme.typography.labelLarge
+                )
             }
         }
     }
 }
 
+@Suppress("DEPRECATION")
 private fun updateAppLocale(context: android.content.Context, languageCode: String) {
     val locale = Locale(languageCode)
     Locale.setDefault(locale)
