@@ -1,18 +1,15 @@
 package org.vyavahaar.app.ui.screens.events
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -29,6 +26,7 @@ import org.vyavahaar.app.data.remote.EventDto
 import org.vyavahaar.app.data.repository.EventsRepository
 import org.vyavahaar.app.theme.*
 import org.vyavahaar.app.ui.components.VyavahaarButton
+import org.vyavahaar.app.ui.components.VyavahaarOutlinedButton
 import org.vyavahaar.app.ui.components.VyavahaarTopBar
 
 @Composable
@@ -45,13 +43,12 @@ fun EventsScreen(
     var actionStatusMessage by remember { mutableStateOf<String?>(null) }
 
     val categories = listOf("ALL", "Satsang", "Walking", "Yoga", "HealthCamp")
-    
-    // String resources for category labels
+
     val categoryAll = stringResource(R.string.events_category_all)
-    val categorySatsang = stringResource(R.string.events_category_social) // Satsang is social
-    val categoryWalking = stringResource(R.string.events_category_health) // Walking is health
-    val categoryYoga = stringResource(R.string.events_category_learning) // Yoga is learning
-    val categoryHealthCamp = stringResource(R.string.events_category_health) // Health camp is health
+    val categorySatsang = stringResource(R.string.events_category_spiritual)
+    val categoryWalking = stringResource(R.string.events_category_health)
+    val categoryYoga = stringResource(R.string.events_category_learning)
+    val categoryHealthCamp = stringResource(R.string.events_category_social)
 
     fun loadEvents() {
         coroutineScope.launch {
@@ -66,7 +63,7 @@ fun EventsScreen(
         loadEvents()
     }
 
-        Scaffold(
+    Scaffold(
         topBar = { VyavahaarTopBar(title = stringResource(R.string.events_title), onBackClick = onBack) },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
@@ -74,28 +71,28 @@ fun EventsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(top = 14.dp, bottom = 28.dp)
         ) {
             item {
-                // Category filter chips
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(categories) { cat ->
                         FilterChip(
                             selected = selectedCategory == cat,
                             onClick = { selectedCategory = cat },
+                            modifier = Modifier.heightIn(min = 44.dp),
                             label = {
                                 Text(
                                     text = when (cat) {
                                         "ALL" -> categoryAll
-                                        "Satsang" -> categorySatsang
-                                        "Walking" -> categoryWalking
-                                        "Yoga" -> categoryYoga
-                                        "HealthCamp" -> categoryHealthCamp
+                                        "Satsang" -> "Satsang"
+                                        "Walking" -> "Walking"
+                                        "Yoga" -> "Yoga"
+                                        "HealthCamp" -> "Health Camp"
                                         else -> cat
                                     },
-                                    style = MaterialTheme.typography.bodyMedium
+                                    style = MaterialTheme.typography.labelLarge
                                 )
                             }
                         )
@@ -105,16 +102,18 @@ fun EventsScreen(
 
             if (actionStatusMessage != null) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        shape = RoundedCornerShape(12.dp)
+                    Surface(
+                        color = EarthySageSoft,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = actionStatusMessage!!,
-                            color = ForestGreen,
+                            color = EarthySage,
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(12.dp)
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(14.dp)
                         )
                     }
                 }
@@ -122,13 +121,23 @@ fun EventsScreen(
 
             if (isLoading) {
                 item {
-                    Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(200.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
                         CircularProgressIndicator(color = TerracottaPrimary)
                     }
                 }
             } else if (events.isEmpty()) {
                 item {
-                    Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(200.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
                             text = stringResource(R.string.events_empty),
                             style = MaterialTheme.typography.bodyLarge,
@@ -138,125 +147,130 @@ fun EventsScreen(
                 }
             } else {
                 items(events) { ev ->
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(18.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.surfaceVariant
                                 ) {
-                                    SuggestionChip(
-                                        onClick = {},
-                                        label = { Text(ev.category, fontWeight = FontWeight.Bold) }
+                                    Text(
+                                        text = ev.category,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                     )
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = Icons.Default.Verified,
-                                            contentDescription = stringResource(R.string.events_verified),
-                                            tint = ForestGreen,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = stringResource(R.string.events_verified),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = ForestGreen,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
                                 }
-
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = ev.title,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = ev.description,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-
-                                Spacer(modifier = Modifier.height(12.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
-                                        imageVector = Icons.Default.LocationOn,
-                                        contentDescription = null,
-                                        tint = TerracottaPrimary,
+                                        imageVector = Icons.Outlined.Verified,
+                                        contentDescription = stringResource(R.string.events_verified),
+                                        tint = EarthySage,
                                         modifier = Modifier.size(18.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "${ev.venueName} • ${ev.address ?: ""}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium
+                                        text = stringResource(R.string.events_verified),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = EarthySage,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
+                            }
 
-                                Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = ev.title,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = ev.description,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
 
-                                if (ev.isRegistered) {
-                                    Column {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.padding(vertical = 4.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.CheckCircle,
-                                                contentDescription = null,
-                                                tint = ForestGreen,
-                                                modifier = Modifier.size(24.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Outlined.LocationOn,
+                                    contentDescription = null,
+                                    tint = TerracottaPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "${ev.venueName}${if (!ev.address.isNullOrBlank()) " • ${ev.address}" else ""}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            if (ev.isRegistered) {
+                                Column {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(vertical = 4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.CheckCircle,
+                                            contentDescription = null,
+                                            tint = EarthySage,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
                                         Text(
                                             text = stringResource(R.string.events_registered_text),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = ForestGreen,
-                                            fontWeight = FontWeight.Bold
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = EarthySage,
+                                            fontWeight = FontWeight.SemiBold
                                         )
-                                        }
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        OutlinedButton(
-                                            onClick = {
-                                                coroutineScope.launch {
-                                                    val res = eventsRepo.unregisterFromEvent(ev.id)
-                                                    res.onSuccess {
-                                                        actionStatusMessage = "Unregistered successfully"
-                                                        loadEvents()
-                                                    }.onFailure {
-                                                        actionStatusMessage = "Error: ${it.localizedMessage}"
-                                                    }
-                                                }
-                                            },
-                                            shape = RoundedCornerShape(12.dp),
-                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = SosCrimson),
-                                            modifier = Modifier.fillMaxWidth().height(48.dp)
-                                        ) {
-                                            Text(stringResource(R.string.events_register) + " " + stringResource(R.string.common_cancel), fontWeight = FontWeight.Bold)
-                                        }
                                     }
-                                } else {
-                                VyavahaarButton(
-                                    text = stringResource(R.string.events_register),
-                                    onClick = {
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    VyavahaarOutlinedButton(
+                                        text = "${stringResource(R.string.common_cancel)} RSVP",
+                                        borderColor = MutedTerracotta,
+                                        contentColor = EmergencyTerracotta,
+                                        onClick = {
                                             coroutineScope.launch {
-                                                val res = eventsRepo.registerForEvent(ev.id)
+                                                val res = eventsRepo.unregisterFromEvent(ev.id)
                                                 res.onSuccess {
-                                                    actionStatusMessage = it.message
+                                                    actionStatusMessage = "Registration cancelled"
                                                     loadEvents()
+                                                }.onFailure {
+                                                    actionStatusMessage = "Error: ${it.localizedMessage}"
                                                 }
                                             }
                                         }
                                     )
                                 }
+                            } else {
+                                VyavahaarButton(
+                                    text = stringResource(R.string.events_register),
+                                    onClick = {
+                                        coroutineScope.launch {
+                                            val res = eventsRepo.registerForEvent(ev.id)
+                                            res.onSuccess {
+                                                actionStatusMessage = it.message
+                                                loadEvents()
+                                            }
+                                        }
+                                    }
+                                )
                             }
                         }
                     }
@@ -264,3 +278,4 @@ fun EventsScreen(
             }
         }
     }
+}

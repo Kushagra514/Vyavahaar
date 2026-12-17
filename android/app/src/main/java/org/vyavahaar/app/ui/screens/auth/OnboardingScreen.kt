@@ -1,5 +1,6 @@
 package org.vyavahaar.app.ui.screens.auth
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -9,10 +10,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import org.vyavahaar.app.R
 import org.vyavahaar.app.data.local.PreferencesDataStore
 import org.vyavahaar.app.data.remote.ApiClient
 import org.vyavahaar.app.data.repository.AuthRepository
@@ -30,11 +33,11 @@ fun OnboardingScreen(
 
     var fullName by remember { mutableStateOf("Sharma Ji") }
     var selectedLanguage by remember { mutableStateOf("hi") }
-    var fontScale by remember { mutableFloatStateOf(1.2f) }
+    var fontScale by remember { mutableFloatStateOf(1.1f) }
     var isLoading by remember { mutableStateOf(false) }
 
     Scaffold(
-        topBar = { VyavahaarTopBar(title = "आपका परिचय (प्रोफाइल)") },
+        topBar = { VyavahaarTopBar(title = stringResource(R.string.app_name)) },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
@@ -46,76 +49,117 @@ fun OnboardingScreen(
             horizontalAlignment = Alignment.Start
         ) {
             Text(
-                text = "व्यवहार परिवार में स्वागत है",
+                text = stringResource(R.string.onboarding_title),
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "बस कुछ आसान जानकारी भरें ताकि हम आपकी बेहतर मदद कर सकें।",
+                text = stringResource(R.string.onboarding_subtitle),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Name field
-            Text("आपका शुभ नाम", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Spacer(modifier = Modifier.height(6.dp))
-            OutlinedTextField(
-                value = fullName,
-                onValueChange = { fullName = it },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+            // Name card
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Preferred Language
-            Text("आपकी पसंदीदा भाषा (Language)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = selectedLanguage == "hi",
-                    onClick = { selectedLanguage = "hi" },
-                    label = { Text("हिंदी (Hindi)", style = MaterialTheme.typography.bodyLarge) }
-                )
-                FilterChip(
-                    selected = selectedLanguage == "en",
-                    onClick = { selectedLanguage = "en" },
-                    label = { Text("English", style = MaterialTheme.typography.bodyLarge) }
-                )
-                FilterChip(
-                    selected = selectedLanguage == "kn",
-                    onClick = { selectedLanguage = "kn" },
-                    label = { Text("ಕನ್ನಡ (Kannada)", style = MaterialTheme.typography.bodyLarge) }
-                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.onboarding_name_label),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = fullName,
+                        onValueChange = { fullName = it },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 54.dp)
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Preferred Language (Hindi and English only — matches voice assistant support)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.onboarding_language_label),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedLanguage == "hi",
+                            onClick = { selectedLanguage = "hi" },
+                            label = { Text("हिंदी (Hindi)", style = MaterialTheme.typography.labelLarge) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                        FilterChip(
+                            selected = selectedLanguage == "en",
+                            onClick = { selectedLanguage = "en" },
+                            label = { Text("English", style = MaterialTheme.typography.labelLarge) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             // Text size accessibility preview
-            Text("अक्षर का आकार (टेक्स्ट साइज़)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Spacer(modifier = Modifier.height(8.dp))
-            Slider(
-                value = fontScale,
-                onValueChange = { fontScale = it },
-                valueRange = 1.0f..1.6f,
-                steps = 2
-            )
-            Text(
-                text = "नमूना: यह आकार पढ़ने में आसान है।",
-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = (18 * fontScale).sp),
-                color = TerracottaPrimary,
-                fontWeight = FontWeight.Medium
-            )
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.onboarding_text_size_label),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Slider(
+                        value = fontScale,
+                        onValueChange = { fontScale = it },
+                        valueRange = 1.0f..1.5f,
+                        steps = 2
+                    )
+                    Text(
+                        text = stringResource(R.string.onboarding_text_size_preview),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = (17 * fontScale).sp),
+                        color = TerracottaPrimary,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
 
-            Spacer(modifier = Modifier.height(36.dp))
+            Spacer(modifier = Modifier.height(28.dp))
 
             VyavahaarButton(
-                text = if (isLoading) "सुरक्षित कर रहे हैं..." else "आगे बढ़ें (पूर्ण)",
+                text = if (isLoading) stringResource(R.string.onboarding_saving) else stringResource(R.string.onboarding_continue),
                 enabled = fullName.isNotBlank() && !isLoading,
                 onClick = {
                     isLoading = true

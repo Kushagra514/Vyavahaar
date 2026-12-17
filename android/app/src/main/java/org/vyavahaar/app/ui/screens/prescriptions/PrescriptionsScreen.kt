@@ -5,37 +5,32 @@ import android.util.Base64
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import java.io.ByteArrayOutputStream
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.vyavahaar.app.R
 import org.vyavahaar.app.data.local.PreferencesDataStore
 import org.vyavahaar.app.data.remote.ApiClient
 import org.vyavahaar.app.data.remote.MedicineSearchDto
 import org.vyavahaar.app.data.remote.PrescriptionResponseDto
 import org.vyavahaar.app.data.repository.PrescriptionRepository
 import org.vyavahaar.app.theme.*
-import org.vyavahaar.app.ui.components.VyavahaarButton
 import org.vyavahaar.app.ui.components.VyavahaarTopBar
+import java.io.ByteArrayOutputStream
 
 @Composable
 fun PrescriptionsScreen(
@@ -64,11 +59,11 @@ fun PrescriptionsScreen(
                     isLoading = false
                     res.onSuccess { scanResult = it }
                         .onFailure {
-                            Toast.makeText(context, "Prescription scan vifal raha. Kripya punah prayas karein.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Prescription scan failed. Please try again.", Toast.LENGTH_SHORT).show()
                         }
                 } catch (e: Exception) {
                     isLoading = false
-                    Toast.makeText(context, "Photo process karne mein truti: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Error processing photo: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -79,74 +74,113 @@ fun PrescriptionsScreen(
         coroutineScope.launch {
             val sampleRx = (
                 "Rx: Dr. A. K. Sharma (MD Internal Med)\n" +
-                "Patient: Aadarniya Sadasya, Age 68\n" +
-                "1. Tab Metformin 500mg SR - twice daily after meals\n" +
-                "2. Tab Amlodipine 5mg - once daily morning\n" +
-                "3. Tab Pan 40 - before breakfast\n" +
-                "Follow up in 2 weeks."
-            )
+                    "Patient: Aadarniya Sadasya, Age 68\n" +
+                    "1. Tab Metformin 500mg SR - twice daily after meals\n" +
+                    "2. Tab Amlodipine 5mg - once daily morning\n" +
+                    "3. Tab Pan 40 - before breakfast\n" +
+                    "Follow up in 2 weeks."
+                )
             val b64 = Base64.encodeToString(sampleRx.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
             val res = prescriptionRepo.scanPrescription(b64)
             isLoading = false
             res.onSuccess {
                 scanResult = it
-                Toast.makeText(context, "Sample Prescription OCR Safal!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Sample prescription scanned.", Toast.LENGTH_SHORT).show()
             }.onFailure {
-                Toast.makeText(context, "Scan vifal: ${it.localizedMessage}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Scan failed: ${it.localizedMessage}", Toast.LENGTH_SHORT).show()
             }
         }
     }
 
     Scaffold(
-        topBar = { VyavahaarTopBar(title = "दवाई और पर्ची जानकारी", onBackClick = onBack) },
+        topBar = { VyavahaarTopBar(title = stringResource(R.string.prescriptions_title), onBackClick = onBack) },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 28.dp)
         ) {
-            // Camera Scan Card for Prescription Photo
+            // Camera Scan Card
             item {
-                Card(
+                Surface(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.CameraAlt, contentDescription = null, tint = TerracottaPrimary, modifier = Modifier.size(36.dp))
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.CameraAlt,
+                            contentDescription = null,
+                            tint = TerracottaPrimary,
+                            modifier = Modifier.size(34.dp)
+                        )
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text("डॉक्टर की पर्ची स्कैन करें (OCR)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = stringResource(R.string.prescriptions_scan_ocr),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text("पर्ची की साफ़ फोटो लें और दवाइयों के नाम देखें।", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stringResource(R.string.prescriptions_take_photo),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             Button(
                                 onClick = {
                                     try {
                                         cameraLauncher.launch(null)
-                                    } catch (e: Exception) {
-                                        Toast.makeText(context, "कैमरा उपलब्ध नहीं है। सैंपल डेमो चला रहे हैं।", Toast.LENGTH_SHORT).show()
+                                    } catch (_: Exception) {
+                                        Toast.makeText(context, "Camera unavailable. Running sample demo.", Toast.LENGTH_SHORT).show()
                                         runSampleOcrDemo()
                                     }
                                 },
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = TerracottaPrimary),
-                                modifier = Modifier.weight(1f).height(48.dp),
+                                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = TerracottaPrimary,
+                                    contentColor = WarmWhite
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 50.dp),
                                 enabled = !isLoading
                             ) {
-                                Text(if (isLoading) "स्कैन हो रहा..." else "कैमरा से स्कैन", fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = if (isLoading) stringResource(R.string.common_loading) else stringResource(R.string.prescriptions_camera_scan),
+                                    style = MaterialTheme.typography.labelLarge
+                                )
                             }
                             OutlinedButton(
                                 onClick = { runSampleOcrDemo() },
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f).height(48.dp),
+                                border = BorderStroke(1.dp, MutedTerracotta),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    contentColor = TerracottaPrimary
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 50.dp),
                                 enabled = !isLoading
                             ) {
-                                Text("🧪 सैंपल डेमो", fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = stringResource(R.string.prescriptions_sample_demo),
+                                    style = MaterialTheme.typography.labelLarge
+                                )
                             }
                         }
                     }
@@ -158,151 +192,212 @@ fun PrescriptionsScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    label = { Text("दवाई का नाम खोजें (जैसे: मेटफॉर्मिन, पैरासिटामोल)") },
+                    label = { Text(stringResource(R.string.prescriptions_search_hint)) },
                     trailingIcon = {
-                        IconButton(onClick = {
-                            coroutineScope.launch {
-                                val res = prescriptionRepo.searchMedicine(searchQuery)
-                                res.onSuccess { searchResult = it }
-                                   .onFailure {
-                                       Toast.makeText(context, "Dawai nahi mili: ${it.localizedMessage}", Toast.LENGTH_SHORT).show()
-                                   }
-                            }
-                        }) {
-                            Icon(Icons.Default.Search, contentDescription = "Search")
+                        IconButton(
+                            onClick = {
+                                coroutineScope.launch {
+                                    val res = prescriptionRepo.searchMedicine(searchQuery)
+                                    res.onSuccess { searchResult = it }
+                                        .onFailure {
+                                            Toast.makeText(context, "Medicine not found: ${it.localizedMessage}", Toast.LENGTH_SHORT).show()
+                                        }
+                                }
+                            },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Search,
+                                contentDescription = "Search medicine",
+                                tint = TerracottaPrimary
+                            )
                         }
                     },
+                    textStyle = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp)
                 )
             }
-                // Display OCR Scan Results if available
-                if (scanResult != null) {
-                    item {
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
+
+            // OCR Scan Results
+            if (scanResult != null) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(18.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text(
-                                    text = "OCR नतीजे (डॉक्टर की पर्ची)",
+                                    text = stringResource(R.string.prescriptions_ocr_results),
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
                                     color = TerracottaPrimary
                                 )
-                                    AssistChip(
-                                        onClick = {},
-                                        label = { Text("${(scanResult!!.confidenceScore * 100).toInt()}% विश्वास") }
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                ) {
+                                    Text(
+                                        text = "${(scanResult!!.confidenceScore * 100).toInt()}%",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = scanResult!!.extractedRawText,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = scanResult!!.extractedRawText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
 
-                                // List of extracted medicine cards with one-tap alternative search
-                                scanResult!!.extractedMedicines.forEach { med ->
-                                    Card(
-                                        shape = RoundedCornerShape(10.dp),
-                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                            scanResult!!.extractedMedicines.forEach { med ->
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.background,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth().padding(10.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(med.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                                Text(
-                                                    text = "${med.formulation} • ${med.strength ?: ""} • ${med.instructions ?: ""}",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = TextMediumContrast
-                                                )
-                                            }
-                                            TextButton(
-                                                onClick = {
-                                                    val queryWord = med.name.split(" ").firstOrNull() ?: med.name
-                                                    searchQuery = queryWord
-                                                    coroutineScope.launch {
-                                                        val res = prescriptionRepo.searchMedicine(queryWord)
-                                                        res.onSuccess { searchResult = it }
-                                                    }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = med.name,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = "${med.formulation} • ${med.strength ?: ""} • ${med.instructions ?: ""}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        TextButton(
+                                            onClick = {
+                                                val queryWord = med.name.split(" ").firstOrNull() ?: med.name
+                                                searchQuery = queryWord
+                                                coroutineScope.launch {
+                                                    val res = prescriptionRepo.searchMedicine(queryWord)
+                                                    res.onSuccess { searchResult = it }
                                                 }
-                                            ) {
-                                                Text("सस्ते विकल्प खोजें", color = ForestGreen, fontWeight = FontWeight.Bold)
-                                            }
+                                            },
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.prescriptions_find_cheaper),
+                                                color = EarthySage,
+                                                style = MaterialTheme.typography.labelLarge
+                                            )
                                         }
                                     }
                                 }
+                            }
 
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Card(colors = CardDefaults.cardColors(containerColor = SosCrimsonContainer)) {
-                                    Text(
-                                        text = scanResult!!.medicalSafetyWarning,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = SosCrimson,
-                                        modifier = Modifier.padding(10.dp),
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = scanResult!!.medicalSafetyWarning,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = EmergencyTerracotta,
+                                    modifier = Modifier.padding(12.dp),
+                                    fontWeight = FontWeight.Medium
+                                )
                             }
                         }
                     }
                 }
+            }
 
-                // Display Medicine Info & Generic Alternatives
-                if (searchResult != null) {
-                    item {
-                        Card(
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = ForestGreen.copy(alpha = 0.1f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = "सत्यापित साल्ट: ${searchResult!!.matchedSalt}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = ForestGreen
-                                )
-                                Text(
-                                    text = searchResult!!.safetyDisclaimer,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+            // Medicine Info & Generic Alternatives
+            if (searchResult != null) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = EarthySageSoft,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                text = "${stringResource(R.string.prescriptions_verified_salt)}: ${searchResult!!.matchedSalt}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = EarthySage
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = searchResult!!.safetyDisclaimer,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
+                }
 
-                    items(searchResult!!.verifiedEquivalents) { alt ->
-                        Card(
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(alt.brandName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                    Text("₹${alt.approximatePriceInr}", style = MaterialTheme.typography.titleMedium, color = ForestGreen, fontWeight = FontWeight.Bold)
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text("साल्ट: ${alt.activeIngredient} (${alt.strength})", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                                Text("निर्माता: ${alt.manufacturer} \u2022 ${alt.dosageForm}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("जानकारी: ${alt.clinicalNote}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                items(searchResult!!.verifiedEquivalents) { alt ->
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = alt.brandName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "₹${alt.approximatePriceInr}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = EarthySage,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "${stringResource(R.string.prescriptions_salt_label)}: ${alt.activeIngredient} (${alt.strength})",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "${alt.manufacturer} • ${alt.dosageForm}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = alt.clinicalNote,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                         }
                     }
                 }
             }
         }
     }
+}

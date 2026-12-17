@@ -12,19 +12,19 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 private val LightColorScheme = lightColorScheme(
-    primary = TerracottaPrimary,
+    primary = LightPrimary,
     onPrimary = LightOnPrimary,
-    primaryContainer = TerracottaContainer,
-    onPrimaryContainer = TerracottaPrimary,
-    secondary = TealAccent,
+    primaryContainer = LightPrimaryContainer,
+    onPrimaryContainer = LightOnPrimaryContainer,
+    secondary = LightSecondary,
     onSecondary = LightOnSecondary,
     secondaryContainer = LightSecondaryContainer,
     onSecondaryContainer = LightOnSecondaryContainer,
-    tertiary = MicOrangeYellow,
+    tertiary = LightTertiary,
     onTertiary = LightOnTertiary,
     tertiaryContainer = LightTertiaryContainer,
     onTertiaryContainer = LightOnTertiaryContainer,
-    error = SosCrimson,
+    error = LightError,
     onError = LightOnError,
     errorContainer = LightErrorContainer,
     onErrorContainer = LightOnErrorContainer,
@@ -38,7 +38,7 @@ private val LightColorScheme = lightColorScheme(
     outlineVariant = LightOutlineVariant,
     inverseSurface = LightInverseSurface,
     inverseOnSurface = LightInverseOnSurface,
-    inversePrimary = TerracottaPrimary
+    inversePrimary = TerracottaDark
 )
 
 private val DarkColorScheme = darkColorScheme(
@@ -68,7 +68,7 @@ private val DarkColorScheme = darkColorScheme(
     outlineVariant = DarkOutlineVariant,
     inverseSurface = DarkInverseSurface,
     inverseOnSurface = DarkInverseOnSurface,
-    inversePrimary = TerracottaPrimary
+    inversePrimary = DarkPrimary
 )
 
 @Composable
@@ -80,7 +80,6 @@ fun VyavahaarTheme(
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
     val view = LocalView.current
     if (!view.isInEditMode) {
-        // statusBarColor/navigationBarColor lack a non-deprecated color setter in this SDK; legacy calls kept intentionally.
         @Suppress("DEPRECATION")
         SideEffect {
             val window = (view.context as? Activity)?.window
